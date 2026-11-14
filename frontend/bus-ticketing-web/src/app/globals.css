@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+/* Palette: river green (Padma), truck-art marigold, monsoon mist, ink, hibiscus. */
+@theme {
+  --color-mist: #eaf0ef;
+  --color-mist-deep: #d9e4e2;
+  --color-paper: #fbfcfa;
+  --color-padma: #0b4f47;
+  --color-padma-soft: #cfe5e0;
+  --color-padma-deep: #07352f;
+  --color-marigold: #f4b323;
+  --color-marigold-deep: #c98a00;
+  --color-ink: #12232a;
+  --color-ink-soft: #4b5f66;
+  --color-hibiscus: #c8325a;
+  --color-hibiscus-soft: #f6dce4;
+  --color-line: #c7d5d2;
+  --font-display: var(--font-bricolage), var(--font-hind), system-ui, sans-serif;
+  --font-body: var(--font-hind), system-ui, sans-serif;
+  --radius-ticket: 1.25rem;
+}
+
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.02em; line-height: 1.05; font-weight: 700; }
+:lang(bn) h1, :lang(bn) h2, :lang(bn) h3, :lang(bn) .display { letter-spacing: 0; line-height: 1.25; }
+
+:focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; border-radius: 6px; }
+::selection { background: var(--color-marigold); color: var(--color-ink); }
+
+/* ---- Paper ticket: notched corners and a perforated tear line ---- */
+.ticket {
+  position: relative;
+  background: var(--color-paper);
+  border-radius: var(--radius-ticket);
+  box-shadow: 0 1px 0 var(--color-line), 0 18px 40px -22px rgb(7 53 47 / 0.45);
+  --notch: 14px;
+  --tear: 72%;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--tear) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--tear) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--tear) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--tear) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+}
+.ticket::after {
+  content: "";
+  position: absolute; top: calc(var(--notch) + 4px); bottom: calc(var(--notch) + 4px); left: var(--tear);
+  border-left: 2px dashed var(--color-line);
+  pointer-events: none;
+}
+@media (max-width: 859px) {
+  .ticket { --tear: 0%; -webkit-mask: none; mask: none; }
+  .ticket::after { display: none; }
+}
+
+/* ---- Inputs printed on the ticket: underline fields, not boxes ---- */
+.blank { display: block; }
+.blank > span { display: block; font-size: 0.9rem; color: var(--color-ink-soft); margin-bottom: 0.15rem; }
+.blank :is(input, select, textarea) {
+  width: 100%; background: transparent; border: 0; border-bottom: 2px solid var(--color-ink);
+  padding: 0.35rem 0; font: inherit; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; color: var(--color-ink);
+  border-radius: 0; appearance: none;
+}
+.blank :is(input, select, textarea):focus { outline: none; border-bottom-color: var(--color-padma); box-shadow: 0 2px 0 0 var(--color-marigold); }
+.blank :is(input, select)::placeholder { color: #8da0a6; font-weight: 400; }
+
+.field { display: block; }
+.field > span { display: block; font-size: 0.92rem; font-weight: 500; margin-bottom: 0.25rem; }
+.field :is(input, select, textarea) {
+  width: 100%; border: 1.5px solid var(--color-line); background: #fff; border-radius: 0.6rem; padding: 0.6rem 0.8rem; font: inherit;
+}
+.field :is(input, select, textarea):focus { outline: none; border-color: var(--color-padma); box-shadow: 0 0 0 3px var(--color-padma-soft); }
+.field [aria-invalid="true"] { border-color: var(--color-hibiscus); }
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.9rem; padding: 0.55rem 1.3rem;
+  border-radius: 999px; font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; border: 2px solid transparent;
+  transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; cursor: pointer;
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn-primary { background: var(--color-padma); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-padma-deep); }
+.btn-accent { background: var(--color-marigold); color: var(--color-ink); box-shadow: 0 3px 0 var(--color-marigold-deep); }
+.btn-accent:hover:not(:disabled) { background: #ffc43f; }
+.btn-ghost { background: transparent; color: var(--color-padma); border-color: var(--color-padma); }
+.btn-ghost:hover:not(:disabled) { background: var(--color-padma-soft); }
+.btn-danger { background: var(--color-hibiscus); color: #fff; }
+
+/* ---- Seat map ---- */
+.seat {
+  position: relative; width: 100%; aspect-ratio: 1 / 1.08; min-width: 2.6rem; border-radius: 0.55rem 0.55rem 0.9rem 0.9rem;
+  border: 2px solid var(--color-padma); background: var(--color-paper); color: var(--color-padma);
+  font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; display: grid; place-items: center; cursor: pointer;
+  transition: background-color .2s, color .2s, transform .15s;
+}
+.seat::before { /* headrest */ content: ""; position: absolute; top: -5px; left: 22%; right: 22%; height: 5px; border-radius: 4px 4px 0 0; background: currentColor; opacity: .5; }
+.seat:hover:not(:disabled) { transform: translateY(-2px); background: var(--color-padma-soft); }
+.seat[data-state="mine"] { background: var(--color-padma); color: #fff; }
+.seat[data-state="sold"] { background: var(--color-hibiscus-soft); border-color: var(--color-hibiscus); color: var(--color-hibiscus); cursor: not-allowed; }
+.seat[data-state="off"] { background: var(--color-mist-deep); border-color: var(--color-line); color: #8da0a6; cursor: not-allowed; border-style: dashed; }
+.seat[data-flash="sold"] { animation: seat-taken 1.6s ease-out; }
+.seat[data-flash="free"] { animation: seat-freed 1.6s ease-out; }
+@keyframes seat-taken { 0% { box-shadow: 0 0 0 0 rgb(200 50 90 / .7); transform: scale(1.18) rotate(-3deg); } 100% { box-shadow: 0 0 0 16px rgb(200 50 90 / 0); transform: none; } }
+@keyframes seat-freed { 0% { box-shadow: 0 0 0 0 rgb(244 179 35 / .9); transform: scale(1.18); } 100% { box-shadow: 0 0 0 16px rgb(244 179 35 / 0); transform: none; } }
+
+.bus-shell { background: var(--color-paper); border: 3px solid var(--color-padma); border-radius: 2.2rem 2.2rem 1rem 1rem; padding: 1.1rem 1rem 1.4rem; }
+
+/* One orchestrated moment: the hero ticket unrolls once on load. */
+.unroll { animation: unroll .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: top; }
+@keyframes unroll { from { opacity: 0; transform: scaleY(.88) translateY(-12px); } to { opacity: 1; transform: none; } }
+.slip-in { animation: slip .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes slip { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+.sr-only-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
