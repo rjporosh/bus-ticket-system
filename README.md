@@ -86,3 +86,30 @@ access, and no Docker daemon. Every file was written and manually cross-checked
 document has actually been executed against the real toolchain**. Treat the first
 `dotnet build` and `npm install && ng build` you run as the real first build — see
 FEATURES.md for the full disclosure.
+
+
+## Run with Docker (API + Postgres + Next.js web)
+
+```bash
+export JWT_SECRET="<at least 32 characters>"
+export PUBLIC_API_URL=http://localhost:8080/api/v1   # address the *browser* uses for the API
+docker compose up -d --build                         # web: http://localhost:4300  api: http://localhost:8080
+# host port clashes? API_PORT=58080 POSTGRES_PORT=55432 WEB_PORT=4300 (then set PUBLIC_API_URL to match)
+docker compose --profile legacy up -d                # also start the previous Angular admin on :4200
+```
+
+Seeded logins: `admin / Admin@12345`, `dhaka_staff_1 / Dhaka@12345`, `ctg_staff_1 / Ctg@123456`.
+
+## What is new on this branch
+
+* Backend on **.NET 11** ([notes](docs/UPGRADE-DOTNET11.md)); front end rebuilt in **Next.js 16 / React 19** ([guide](docs/FRONTEND-WEB-GUIDE.md)).
+* **Per-bus ticket designs**: admins upload a demo or scanned ticket and every ticket for that bus is drawn on it ([docs](docs/TICKET-TEMPLATES.md)).
+* **Live updates over SignalR**: seat maps, ticket lists, dashboards and ticket designs change on every open screen when
+  anyone books, cancels or edits ([docs](docs/REALTIME.md)).
+
+## Verify
+
+```bash
+dotnet build BusTicketingSystem.sln && dotnet test BusTicketingSystem.sln
+cd frontend/bus-ticketing-web && npm ci && npm run typecheck && npm test && npm run build
+```
