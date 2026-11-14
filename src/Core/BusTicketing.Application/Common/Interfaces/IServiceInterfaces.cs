@@ -65,5 +65,14 @@ public interface ISmsService
 /// <summary>Generates printable HTML for tickets.</summary>
 public interface IPrintTicketService
 {
-    Task<string> GenerateHtmlAsync(PrintTicketDto ticket, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Renders a ticket. With a <paramref name="template"/> the booking data is drawn onto the bus's own
+    /// uploaded design; without one the system-generated design is used. <paramref name="autoPrint"/>
+    /// controls whether the page opens the print dialog (off when embedding a preview).
+    /// </summary>
+    Task<string> GenerateHtmlAsync(
+        PrintTicketDto ticket,
+        Features.Buses.TicketTemplateRenderModel? template = null,
+        bool autoPrint = true,
+        CancellationToken cancellationToken = default);
 }

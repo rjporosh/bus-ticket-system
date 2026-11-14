@@ -19,6 +19,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Domain.Entities.Route> Routes => Set<Domain.Entities.Route>();
     public DbSet<Bus> Buses => Set<Bus>();
     public DbSet<SeatLayout> SeatLayouts => Set<SeatLayout>();
+    public DbSet<BusTicketTemplate> BusTicketTemplates => Set<BusTicketTemplate>();
     public DbSet<Seat> Seats => Set<Seat>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<Ticket> Tickets => Set<Ticket>();

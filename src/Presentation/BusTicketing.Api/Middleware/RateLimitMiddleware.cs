@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 
@@ -8,17 +9,21 @@ namespace BusTicketing.Api.Middleware;
 
 public class RateLimitMiddleware
 {
-    private const int MaxFailedAttempts = 5;
+    private const int DefaultMaxAttempts = 5;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
     private static readonly ConcurrentDictionary<string, RequestRecord> _requests = new();
 
     private readonly RequestDelegate _next;
     private readonly ILogger<RateLimitMiddleware> _logger;
+    private readonly int _maxAttempts;
 
-    public RateLimitMiddleware(RequestDelegate next, ILogger<RateLimitMiddleware> logger)
+    public RateLimitMiddleware(RequestDelegate next, ILogger<RateLimitMiddleware> logger, IConfiguration configuration)
     {
         _next = next;
         _logger = logger;
+        // RateLimit:LoginMaxAttemptsPerMinute lets load tests and integration tests raise the ceiling
+        // without a code change; production keeps the strict default.
+        _maxAttempts = Math.Max(1, configuration.GetValue("RateLimit:LoginMaxAttemptsPerMinute", DefaultMaxAttempts));
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -37,7 +42,7 @@ public class RateLimitMiddleware
 
             record.Count++;
 
-            if (record.Count > MaxFailedAttempts)
+            if (record.Count > _maxAttempts)
             {
                 _logger.LogWarning("Rate limit exceeded for {Key}. {Count} requests in the last minute.", key, record.Count);
                 context.Response.StatusCode = (int)HttpStatusCode.TooManyRequests;

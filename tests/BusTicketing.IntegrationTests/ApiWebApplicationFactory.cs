@@ -17,6 +17,7 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
             configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["SeedData:Enabled"] = "false",
+                ["RateLimit:LoginMaxAttemptsPerMinute"] = "10000",
                 ["Database:Testing"] = "true",
                 ["Database:TestingDatabaseName"] = _databaseName,
                 ["Jwt:Secret"] = "integration-test-secret-key-at-least-32-characters-long",

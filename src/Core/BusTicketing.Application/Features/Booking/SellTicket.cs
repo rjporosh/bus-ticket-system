@@ -45,10 +45,12 @@ public class SellTicketCommandHandler : IRequestHandler<SellTicketCommand, Resul
     private readonly IEmailService _emailService;
     private readonly ISmsService _smsService;
     private readonly IPaymentGatewayService _paymentGateway;
+    private readonly ITicketRealtimeNotifier _notifier;
 
     public SellTicketCommandHandler(
-        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog, IEmailService emailService, ISmsService smsService, IPaymentGatewayService paymentGateway)
+        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog, IEmailService emailService, ISmsService smsService, IPaymentGatewayService paymentGateway, ITicketRealtimeNotifier notifier)
     {
+        _notifier = notifier;
         _db = db;
         _currentUser = currentUser;
         _dateTime = dateTime;
@@ -198,12 +200,15 @@ public class SellTicketCommandHandler : IRequestHandler<SellTicketCommand, Resul
             }, CancellationToken.None);
         }
 
-        return Result.Success(new TicketDto(
+        var dto = new TicketDto(
             ticket.Id, ticket.TicketNumber, schedule.Id, schedule.Bus.Number, schedule.Route.Name,
             seat.Id, seat.SeatNumber, ticket.TravelDate, schedule.DepartureTime,
             ticket.PassengerName, ticket.MobileNumber, ticket.NidOrPassport, ticket.Gender, ticket.Age, ticket.Remarks,
             ticket.FareAmount, ticket.Status, _currentUser.Username ?? "unknown", ticket.SoldAtUtc,
-            null, null, payment.Status, payment.TransactionRef));
+            null, null, payment.Status, payment.TransactionRef);
+
+        await _notifier.TicketSoldAsync(new[] { dto }, schedule.BusId, cancellationToken);
+        return Result.Success(dto);
     }
 
     private async Task<string> GenerateTicketNumberAsync(DateOnly travelDate, CancellationToken cancellationToken)

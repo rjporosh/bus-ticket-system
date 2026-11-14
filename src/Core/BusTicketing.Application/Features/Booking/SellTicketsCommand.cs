@@ -54,10 +54,12 @@ public class SellTicketsCommandHandler : IRequestHandler<SellTicketsCommand, Res
     private readonly IDateTimeProvider _dateTime;
     private readonly IAuditLogService _auditLog;
     private readonly IEmailService _emailService;
+    private readonly ITicketRealtimeNotifier _notifier;
 
     public SellTicketsCommandHandler(
-        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog, IEmailService emailService)
+        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog, IEmailService emailService, ITicketRealtimeNotifier notifier)
     {
+        _notifier = notifier;
         _db = db;
         _currentUser = currentUser;
         _dateTime = dateTime;
@@ -188,6 +190,7 @@ public class SellTicketsCommandHandler : IRequestHandler<SellTicketsCommand, Res
             }
         }, CancellationToken.None);
 
+        await _notifier.TicketSoldAsync(resultDtos, schedule.BusId, cancellationToken);
         return Result.Success(resultDtos);
     }
 

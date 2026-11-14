@@ -9,7 +9,7 @@ namespace BusTicketing.UnitTests.Application;
 
 public class PrintTicketServiceTests
 {
-    private readonly IPrintTicketService _service = new BusTicketing.Infrastructure.Services.PrintTicketService();
+    private readonly IPrintTicketService _service = new BusTicketing.Infrastructure.Services.PrintTicketService(new BusTicketing.Infrastructure.Services.QrCodeService());
 
     [Fact]
     public async Task GenerateHtmlAsync_ReturnsNonEmptyHtml_WithTicketDetails()

@@ -26,10 +26,12 @@ public class CancelTicketCommandHandler : IRequestHandler<CancelTicketCommand, R
     private readonly ICurrentUserService _currentUser;
     private readonly IDateTimeProvider _dateTime;
     private readonly IAuditLogService _auditLog;
+    private readonly ITicketRealtimeNotifier _notifier;
 
     public CancelTicketCommandHandler(
-        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog)
+        IApplicationDbContext db, ICurrentUserService currentUser, IDateTimeProvider dateTime, IAuditLogService auditLog, ITicketRealtimeNotifier notifier)
     {
+        _notifier = notifier;
         _db = db;
         _currentUser = currentUser;
         _dateTime = dateTime;
@@ -76,11 +78,14 @@ public class CancelTicketCommandHandler : IRequestHandler<CancelTicketCommand, R
 
         var seller = await _db.Users.FirstOrDefaultAsync(u => u.Id == ticket.SoldByUserId, cancellationToken);
 
-        return Result.Success(new TicketDto(
+        var dto = new TicketDto(
             ticket.Id, ticket.TicketNumber, ticket.ScheduleId, ticket.Schedule.Bus.Number, ticket.Schedule.Route.Name,
             ticket.SeatId, ticket.Seat.SeatNumber, ticket.TravelDate, ticket.Schedule.DepartureTime,
             ticket.PassengerName, ticket.MobileNumber, ticket.NidOrPassport, ticket.Gender, ticket.Age, ticket.Remarks,
             ticket.FareAmount, ticket.Status, seller?.Username ?? "unknown", ticket.SoldAtUtc,
-            ticket.CancellationReason, ticket.CancelledAtUtc, payment?.Status, payment?.TransactionRef));
+            ticket.CancellationReason, ticket.CancelledAtUtc, payment?.Status, payment?.TransactionRef);
+
+        await _notifier.TicketCancelledAsync(dto, ticket.Schedule.BusId, cancellationToken);
+        return Result.Success(dto);
     }
 }

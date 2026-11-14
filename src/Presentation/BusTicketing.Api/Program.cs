@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using BusTicketing.Api.Authorization;
+using BusTicketing.Api.Hubs;
 using BusTicketing.Api.Middleware;
 using BusTicketing.Application;
 using BusTicketing.Application.Common.Interfaces;
@@ -8,6 +9,7 @@ using BusTicketing.Infrastructure;
 using BusTicketing.Infrastructure.Persistence;
 using BusTicketing.Infrastructure.Services;
 using HealthChecks.UI.Client;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Localization;
@@ -58,6 +60,25 @@ try
     builder.Services.AddSingleton(localizationOptions);
 
     builder.Services.AddControllers();
+
+    // Real-time ticket/seat/template updates. Browsers cannot set an Authorization header on a
+    // WebSocket upgrade, so the hub accepts the access token from the query string -- for the hub
+    // path only, never for ordinary API routes.
+    builder.Services.AddSignalR();
+    builder.Services.AddScoped<ITicketRealtimeNotifier, SignalRTicketNotifier>();
+    builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+    {
+        var existing = options.Events ?? new JwtBearerEvents();
+        var previous = existing.OnMessageReceived;
+        existing.OnMessageReceived = async context =>
+        {
+            if (previous is not null) await previous(context);
+            var token = context.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                context.Token = token;
+        };
+        options.Events = existing;
+    });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddOpenApi("v1");
 
@@ -80,7 +101,7 @@ try
             var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
             if (allowedOrigins.Length > 0)
             {
-                policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
+                policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
             }
             else
             {
@@ -137,6 +158,7 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+    app.MapHub<TicketHub>("/hubs/tickets");
 
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {

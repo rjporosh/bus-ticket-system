@@ -61,6 +61,74 @@ public class BusesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> SetActiveStatus(Guid id, [FromBody] SetActiveStatusRequest request, CancellationToken cancellationToken)
         => (await _sender.Send(new SetBusActiveCommand(id, request.IsActive), cancellationToken)).ToApiResult();
+
+    /// <summary>Gets the bus's ticket design settings and field layout (defaults when none uploaded).</summary>
+    [HttpGet("{id:guid}/ticket-template")]
+    [ProducesResponseType(typeof(BusTicketTemplateDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetTicketTemplate(Guid id, CancellationToken cancellationToken)
+        => (await _sender.Send(new GetBusTicketTemplateQuery(id), cancellationToken)).ToApiResult();
+
+    /// <summary>Streams the uploaded design image. The revision is returned as an ETag so clients can cache safely.</summary>
+    [HttpGet("{id:guid}/ticket-template/image")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetTicketTemplateImage(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetBusTicketTemplateImageQuery(id), cancellationToken);
+        if (result.IsFailure) return result.ToApiResult();
+        return Microsoft.AspNetCore.Http.Results.File(result.Value.Data, result.Value.ContentType,
+            entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{result.Value.Revision}\""));
+    }
+
+    /// <summary>Renders a sample ticket on the bus's design (or the system design) for checking field placement.</summary>
+    [HttpGet("{id:guid}/ticket-template/preview")]
+    [Produces("text/html")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> PreviewTicket(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new PreviewBusTicketQuery(id), cancellationToken);
+        return result.IsFailure ? result.ToApiResult() : Microsoft.AspNetCore.Http.Results.Content(result.Value, "text/html");
+    }
+
+    /// <summary>
+    /// Sets or replaces the bus's ticket design from a demo ticket photo or scanned copy (PNG, JPEG or
+    /// WebP, max 5 MB). Optional <c>layout</c> is a JSON array of field placements. Admin only.
+    /// </summary>
+    [HttpPut("{id:guid}/ticket-template")]
+    [Authorize(Roles = SystemRoles.Admin)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(BusTicketTemplateDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> SetTicketTemplate(Guid id, IFormFile file, [FromForm] string? layout, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        var result = await _sender.Send(
+            new SetBusTicketTemplateCommand(id, file.FileName, file.ContentType, buffer.ToArray(), layout), cancellationToken);
+        return result.ToApiResult();
+    }
+
+    /// <summary>Repositions the fields on the existing design without re-uploading the image. Admin only.</summary>
+    [HttpPut("{id:guid}/ticket-template/layout")]
+    [Authorize(Roles = SystemRoles.Admin)]
+    [ProducesResponseType(typeof(BusTicketTemplateDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> UpdateTicketLayout(Guid id, [FromBody] UpdateTicketLayoutRequest request, CancellationToken cancellationToken)
+        => (await _sender.Send(new UpdateBusTicketLayoutCommand(id, request.Fields ?? new()), cancellationToken)).ToApiResult();
+
+    /// <summary>Removes the custom design; new tickets revert to the system-generated design. Admin only.</summary>
+    [HttpDelete("{id:guid}/ticket-template")]
+    [Authorize(Roles = SystemRoles.Admin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> RemoveTicketTemplate(Guid id, CancellationToken cancellationToken)
+        => (await _sender.Send(new RemoveBusTicketTemplateCommand(id), cancellationToken)).ToApiResult();
 }
 
 public record UpdateBusRequest(string Number, string OperatorName);
+
+public record UpdateTicketLayoutRequest(List<TicketFieldPlacement>? Fields);

@@ -26,20 +26,22 @@ public static class DependencyInjection
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddSingleton<QueryLoggingInterceptor>();
 
-        // The integration tests (WebApplicationFactory<Program>) set "Testing" in
-        // MemoryDatabase and config to disable the real provider. This avoids the
-        // Npgsql/InMemory provider conflict by short-circuiting before UseConfiguredProvider.
-        var inTesting = configuration.GetValue<string>("Database:Testing") == "true";
+        // WebApplicationFactory applies its configuration overrides after Program has already built
+        // the service collection, so the test switch must be read when the DbContext is first
+        // resolved (from the final IConfiguration), not eagerly here.
         services.AddDbContext<ApplicationDbContext>((sp, options) =>
         {
-            if (inTesting)
+            var runtimeConfiguration = sp.GetRequiredService<IConfiguration>();
+            if (runtimeConfiguration.GetValue<string>("Database:Testing") == "true")
             {
-                var testingDatabaseName = configuration.GetValue("Database:TestingDatabaseName", "BusTicketingTesting");
-                options.UseInMemoryDatabase(testingDatabaseName);
+                var testingDatabaseName = runtimeConfiguration.GetValue("Database:TestingDatabaseName", "BusTicketingTesting");
+                // The in-memory provider has no transactions; sale handlers open them for real providers.
+                options.UseInMemoryDatabase(testingDatabaseName)
+                    .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning));
             }
             else
             {
-                options.UseConfiguredProvider(configuration);
+                options.UseConfiguredProvider(runtimeConfiguration);
             }
             options.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
             options.AddInterceptors(sp.GetRequiredService<QueryLoggingInterceptor>());
@@ -58,14 +60,6 @@ public static class DependencyInjection
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<IPaymentGatewayService, PaymentGatewayService>();
         services.AddScoped<IPrintTicketService, PrintTicketService>();
-
-        var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-            ?? new JwtSettings
-            {
-                Secret = "test-secret-key-at-least-32-characters-long-for-testing-only",
-                Issuer = "BusTicketingSystem.Tests",
-                Audience = "BusTicketingSystem.Tests.Clients"
-            };
 
         services.AddHttpClient("SmsGateway");
         services.AddHttpClient("BkashGateway")
@@ -92,22 +86,29 @@ public static class DependencyInjection
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
             options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
         })
-        .AddJwtBearer(options =>
-        {
-            options.RequireHttpsMetadata = true;
-            options.SaveToken = true;
-            options.TokenValidationParameters = new TokenValidationParameters
+        .AddJwtBearer();
+
+        // Validation parameters are bound from the final IOptions<JwtSettings> when the scheme is first
+        // used (not while services are being registered) so that the signing key used to issue tokens and
+        // the key used to validate them can never diverge, whatever configuration source supplies them.
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<Microsoft.Extensions.Options.IOptions<JwtSettings>>((options, jwt) =>
             {
-                ValidateIssuer = true,
-                ValidIssuer = jwtSettings.Issuer,
-                ValidateAudience = true,
-                ValidAudience = jwtSettings.Audience,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.FromSeconds(30)
-            };
-        });
+                var settings = jwt.Value;
+                options.RequireHttpsMetadata = true;
+                options.SaveToken = true;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = settings.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = settings.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Secret)),
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30)
+                };
+            });
 
         services.AddAuthorizationBuilder()
             .AddPolicy("AdminOnly", policy => policy.RequireRole(Domain.Enums.SystemRoles.Admin))

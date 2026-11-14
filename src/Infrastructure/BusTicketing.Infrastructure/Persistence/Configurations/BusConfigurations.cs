@@ -68,3 +68,24 @@ public class SeatConfiguration : IEntityTypeConfiguration<Seat>
         builder.HasQueryFilter(s => !s.IsDeleted);
     }
 }
+
+public class BusTicketTemplateConfiguration : IEntityTypeConfiguration<BusTicketTemplate>
+{
+    public void Configure(EntityTypeBuilder<BusTicketTemplate> builder)
+    {
+        builder.ToTable("BusTicketTemplates");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.ConcurrencyStamp).IsConcurrencyToken();
+
+        builder.Property(t => t.FileName).HasMaxLength(200).IsRequired();
+        builder.Property(t => t.ContentType).HasMaxLength(50).IsRequired();
+        builder.Property(t => t.ImageData).IsRequired();
+        builder.Property(t => t.FieldLayoutJson).HasMaxLength(4000);
+
+        // One design per bus.
+        builder.HasIndex(t => t.BusId).IsUnique();
+        builder.HasOne<Bus>().WithOne().HasForeignKey<BusTicketTemplate>(t => t.BusId).OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasQueryFilter(t => !t.IsDeleted);
+    }
+}

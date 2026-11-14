@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BusTicketing.Application.Features.Booking;
 
-public record GetTicketPrintQuery(Guid TicketId) : IRequest<Result<PrintTicketDto>>;
+public record GetTicketPrintQuery(Guid TicketId, bool AutoPrint = true) : IRequest<Result<PrintTicketDto>>;
 
 public class GetTicketPrintQueryHandler : IRequestHandler<GetTicketPrintQuery, Result<PrintTicketDto>>
 {
@@ -57,7 +57,14 @@ public class GetTicketPrintQueryHandler : IRequestHandler<GetTicketPrintQuery, R
             result.Ticket.CancelledAtUtc,
             string.Empty);
 
-        dto = dto with { PrintableHtml = await _printTicketService.GenerateHtmlAsync(dto, cancellationToken) };
+        var template = await _db.BusTicketTemplates.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.BusId == result.Ticket.Schedule.BusId, cancellationToken);
+
+        dto = dto with
+        {
+            PrintableHtml = await _printTicketService.GenerateHtmlAsync(
+                dto, Buses.TicketTemplateMapping.ToRenderModel(template), request.AutoPrint, cancellationToken)
+        };
 
         return Result.Success(dto);
     }

@@ -18,6 +18,7 @@ public interface IApplicationDbContext
     DbSet<Domain.Entities.Route> Routes { get; }
     DbSet<Bus> Buses { get; }
     DbSet<SeatLayout> SeatLayouts { get; }
+    DbSet<BusTicketTemplate> BusTicketTemplates { get; }
     DbSet<Seat> Seats { get; }
     DbSet<Schedule> Schedules { get; }
     DbSet<Ticket> Tickets { get; }

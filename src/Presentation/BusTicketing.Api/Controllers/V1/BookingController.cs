@@ -69,7 +69,7 @@ public class BookingController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> CancelTicket(Guid ticketId, [FromBody] CancelTicketRequest request, CancellationToken cancellationToken)
-        => (await _sender.Send(new CancelTicketCommand(ticketId, request.Reason), cancellationToken)).ToApiResult(_localizer);
+        => (await _sender.Send(new CancelTicketCommand(ticketId, request.Reason), cancellationToken)).ToApiResult(localizer: _localizer);
 
     /// <summary>Searches tickets by ticket number, mobile number, travel date, route or status, paginated.</summary>
     [HttpGet("tickets")]
@@ -102,9 +102,9 @@ public class BookingController : ControllerBase
     [Authorize(Policy = "Permission:BookingViewOwn")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetTicketPrint(Guid ticketId, CancellationToken cancellationToken)
+    public async Task<IResult> GetTicketPrint(Guid ticketId, [FromQuery] bool autoPrint = true, CancellationToken cancellationToken = default)
     {
-        var result = await _sender.Send(new GetTicketPrintQuery(ticketId), cancellationToken);
+        var result = await _sender.Send(new GetTicketPrintQuery(ticketId, autoPrint), cancellationToken);
         if (result.IsFailure)
             return result.ToApiResult(localizer: _localizer);
 
