@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 COPY ["src/Core/BusTicketing.Domain/BusTicketing.Domain.csproj", "src/Core/BusTicketing.Domain/"]
@@ -13,7 +13,7 @@ COPY . .
 WORKDIR /src/src/Presentation/BusTicketing.Api
 RUN dotnet publish "BusTicketing.Api.csproj" -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 RUN addgroup --system --gid 1000 appgroup \
