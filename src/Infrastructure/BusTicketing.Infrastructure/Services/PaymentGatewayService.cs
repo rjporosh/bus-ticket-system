@@ -26,7 +26,9 @@ public class PaymentGatewayService : IPaymentGatewayService
     {
         if (!_settings.EnableRealGateway || _settings.Provider == "Mock")
         {
-            var mockRef = $"MOCK-{ticketId:N}-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}";
+            // Payments.TransactionRef is varchar(50): "MOCK-" + 32-char id + "-" + 8 random hex = 46.
+            // The random part keeps a retried payment for the same ticket distinct from the first attempt.
+            var mockRef = $"MOCK-{ticketId:N}-{Guid.NewGuid().ToString("N")[..8]}";
             return new PaymentGatewayResult(true, mockRef, "Captured", mockRef, null);
         }
 

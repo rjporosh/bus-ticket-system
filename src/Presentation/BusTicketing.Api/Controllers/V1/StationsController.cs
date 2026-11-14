@@ -19,8 +19,9 @@ public class StationsController : ControllerBase
     private readonly ISender _sender;
     public StationsController(ISender sender) => _sender = sender;
 
-    /// <summary>Lists stations with optional search and active-status filters, paginated.</summary>
+    /// <summary>Public: lists stations (names and cities only) so guests can fill in the trip search.</summary>
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(PaginatedList<StationDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PaginatedList<StationDto>>> GetAll(
         [FromQuery] string? search, [FromQuery] bool? isActive,
