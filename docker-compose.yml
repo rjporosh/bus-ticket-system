@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Database__Provider: PostgreSql
@@ -16,11 +16,13 @@ services:
       Jwt__Audience: BusTicketingSystem.Clients
       Cors__AllowedOrigins__0: "http://localhost:4200"
       SeedData__Enabled: "true"
+    volumes:
+      - api_logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health/live"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -32,7 +34,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -46,9 +48,10 @@ services:
       context: ./frontend/bus-ticketing-admin
       dockerfile: Dockerfile
     ports:
-      - "4200:80"
+      - "${WEB_PORT:-4200}:80"
     depends_on:
       - api
 
 volumes:
   postgres_data:
+  api_logs:

@@ -16,18 +16,24 @@ RUN dotnet publish "BusTicketing.Api.csproj" -c Release -o /app/publish --no-res
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
-RUN addgroup --system --gid 1000 appgroup \
- && adduser --system --uid 1000 --ingroup appgroup appuser
+# The .NET 11 runtime image is Ubuntu-based and has neither wget nor curl; curl powers HEALTHCHECK.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
+
+# Runtime/build/query logs are written under /app/logs; the non-root user must own it.
+RUN mkdir -p /app/logs && chown -R $APP_UID:$APP_UID /app/logs
 
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
 
-USER appuser
+# Built-in non-root user shipped with the official .NET images (UID 1654).
+USER $APP_UID
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO- http://localhost:8080/health/live || exit 1
+  CMD curl -fsS http://localhost:8080/health/live || exit 1
 
 ENTRYPOINT ["dotnet", "BusTicketing.Api.dll"]
