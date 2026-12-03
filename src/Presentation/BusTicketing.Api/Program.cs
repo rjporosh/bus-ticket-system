@@ -119,19 +119,36 @@ try
     app.UseRuntimeErrorLogger();
     app.UseGracefulShutdown();
 
-    if (app.Environment.IsDevelopment())
+    // if (app.Environment.IsDevelopment())
+    // {
+    //     app.MapOpenApi();
+    //     app.MapScalarApiReference(options =>
+    //     {
+    //         options.Title = "Bus Ticketing System API";
+    //         options.Theme = ScalarTheme.BluePlanet;
+    //     });
+    // }
+    // else
+    // {
+    //     app.UseHttpsRedirection();
+    // }
+
+    var enableDocs = builder.Configuration.GetValue("ApiDocs:Enabled", 
+                                                app.Environment.IsDevelopment());
+
+if (enableDocs)
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference(options =>
     {
-        app.MapOpenApi();
-        app.MapScalarApiReference(options =>
-        {
-            options.Title = "Bus Ticketing System API";
-            options.Theme = ScalarTheme.BluePlanet;
-        });
-    }
-    else
-    {
-        app.UseHttpsRedirection();
-    }
+        options.Title = "Bus Ticketing System API";
+        options.Theme = ScalarTheme.BluePlanet;
+    });
+}
+else
+{
+    app.UseHttpsRedirection();
+}
 
     app.UseAuthentication();
     app.UseAuthorization();

@@ -9,6 +9,7 @@ services:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ApiDocs__Enabled: "true"
       Database__Provider: PostgreSql
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=bus_ticketing;Username=postgres;Password=postgres"
       Jwt__Secret: "${JWT_SECRET:?JWT_SECRET must be set (min 32 chars) - see SETUP.md}"

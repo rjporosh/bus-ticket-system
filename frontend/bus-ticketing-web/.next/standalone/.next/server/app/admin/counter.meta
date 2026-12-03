@@ -1,0 +1,39 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/counter/layout,_N_T_/admin/counter/page,_N_T_/admin/counter"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/admin/counter/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/31a0325cbfc85f6e56ec6a68371dc44233b65956406f04e168bdd1e4958101fa/$/admin/counter",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/counter/page"
+    },
+    "isFallback": false
+  }
+}

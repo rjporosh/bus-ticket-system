@@ -1,0 +1,16 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/buses/[id]/ticket/page": "app/admin/buses/[id]/ticket/page.js",
+  "/admin/buses/page": "app/admin/buses/page.js",
+  "/admin/catalog/page": "app/admin/catalog/page.js",
+  "/admin/counter/page": "app/admin/counter/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/admin/tickets/page": "app/admin/tickets/page.js",
+  "/login/page": "app/login/page.js",
+  "/page": "app/page.js",
+  "/register/page": "app/register/page.js",
+  "/tickets/page": "app/tickets/page.js",
+  "/trips/[scheduleId]/page": "app/trips/[scheduleId]/page.js",
+  "/trips/page": "app/trips/page.js"
+}

@@ -1,0 +1,16 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/buses/[id]/ticket/page": "/admin/buses/[id]/ticket",
+  "/admin/buses/page": "/admin/buses",
+  "/admin/catalog/page": "/admin/catalog",
+  "/admin/counter/page": "/admin/counter",
+  "/admin/page": "/admin",
+  "/admin/tickets/page": "/admin/tickets",
+  "/login/page": "/login",
+  "/page": "/",
+  "/register/page": "/register",
+  "/tickets/page": "/tickets",
+  "/trips/[scheduleId]/page": "/trips/[scheduleId]",
+  "/trips/page": "/trips"
+}

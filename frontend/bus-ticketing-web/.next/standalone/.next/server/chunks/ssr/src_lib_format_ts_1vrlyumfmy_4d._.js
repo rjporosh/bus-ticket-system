@@ -1,0 +1,3 @@
+module.exports=[90075,a=>{"use strict";a.s(["b",0,(a,b)=>{let c=new Date(`${a}T00:00:00`);return c.setDate(c.getDate()+b),`${c.getFullYear()}-${String(c.getMonth()+1).padStart(2,"0")}-${String(c.getDate()).padStart(2,"0")}`},"U",0,function(a,b="en-BD"){let[c,d]=a.split(":").map(Number);return new Date(2e3,0,1,c,d).toLocaleTimeString(b,{hour:"numeric",minute:"2-digit"})},"H",0,function(a,b="en-BD"){return new Date(`${a}T00:00:00`).toLocaleDateString(b,{weekday:"short",day:"numeric",month:"short"})},"i",0,()=>{let a=new Date;return`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,"0")}-${String(a.getDate()).padStart(2,"0")}`}])}];
+
+//# sourceMappingURL=src_lib_format_ts_1vrlyumfmy_4d._.js.map
