@@ -15,7 +15,13 @@ system-generated ticket.
 4. Changing, repositioning or removing a design broadcasts `ticketTemplateChanged`, so open ticket screens re-render
    immediately (see [REALTIME.md](REALTIME.md)).
 
-PDF scans are not accepted: convert the first page to PNG or JPEG.
+PDF scans are not accepted by the current implementation: convert the first page to PNG or JPEG.
+
+> **Current limitation (2026-12-04):** this is an image-backed HTML/print workflow, not a PDF-template/PDF-output workflow. The API accepts PNG/JPEG/WebP only, the stored template row is mutable, and `/booking/tickets/{id}/print` returns HTML. It does not yet create or store an immutable PDF per sold ticket. Do not describe PDF upload or generated PDF download as implemented until the follow-up work below is complete.
+
+## RealBus rear aisle seats
+
+`RealBusConfig.RearAisleSeats` supports `0`, `1`, or `2`. When non-zero, those are actual `Seat` entities inserted into the existing final passenger row between that row's left and right seat groups. They are not a new row and do not create seats in earlier rows. The backend layout and availability DTO coordinate mapping place these seats inside the final-row aisle gap; the effective gap width expands to fit the configured count. The Angular Admin bus create/edit form exposes this setting. Editing an existing RealBus adds the required final-row seat records and updates the stored layout config; reducing the final-row seat count is rejected to avoid removing seats referenced by ticket history. Driver positions are visual-only, labelled `DRIVER`, excluded from `Bus.TotalSeats`, and rejected by ticket-sale handlers.
 
 ## Endpoints
 

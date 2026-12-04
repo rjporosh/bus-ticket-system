@@ -162,9 +162,9 @@ type WizardStep = 'trip' | 'seat' | 'passenger' | 'confirmation';
                             @if (seat.isDriver) {
                               <span class="driver-icon">&#x1F69A;</span>
                             } @else if (seat.isSold && seat.passengerName) {
-                              <span class="passenger-initials">{{ getInitials(seat.passengerName) }}</span>
+                              <span class="passenger-initials seat-number">{{ getInitials(seat.passengerName) }}</span>
                             } @else {
-                              {{ seat.seatNumber }}
+                              <span class="seat-number">{{ seat.seatNumber }}</span>
                             }
                           </button>
                         }
@@ -516,16 +516,27 @@ type WizardStep = 'trip' | 'seat' | 'passenger' | 'confirmation';
         font-family: var(--font-mono);
         font-size: 0.75rem;
         font-weight: 600;
-        width: 48px;
-        height: 44px;
-        border-radius: var(--radius-sm);
+        position: relative;
+        width: 42px;
+        height: 50px;
+        padding: 0 0 5px;
+        border-radius: 9px 9px 13px 13px;
         border: 1px solid var(--color-available);
         background: var(--color-available-bg);
         color: var(--color-available);
         cursor: pointer;
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
+        box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .08);
+      }
+      .seat::before {
+        content: ""; position: absolute; top: 4px; left: 7px; right: 7px; height: 17px;
+        border: 1px solid currentColor; border-radius: 6px 6px 4px 4px; background: rgba(0,0,0,.04);
+      }
+      .seat::after {
+        content: ""; position: absolute; left: 5px; right: 5px; bottom: 17px; height: 13px;
+        border: 1px solid currentColor; border-radius: 5px;
       }
       .seat:hover:not(.seat--sold):not(.seat--inactive):not(.seat--driver):not(.seat--selected) { transform: scale(1.05); }
       .seat--sold { border-color: var(--color-sold); background: var(--color-sold-bg); color: var(--color-sold); cursor: not-allowed; }
@@ -533,7 +544,9 @@ type WizardStep = 'trip' | 'seat' | 'passenger' | 'confirmation';
       .seat--selected { outline: 2px solid var(--color-accent); outline-offset: 2px; background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
       .seat--male { background: #e3f2fd; border-color: #90caf9; color: #1565c0; }
       .seat--female { background: #fce4ec; border-color: #f48fb1; color: #c2185b; }
-      .seat--driver { border-color: #ff9800; background: #fff3e0; color: #e65100; cursor: default; }
+      .seat--driver { border-color: #ff9800; background: #fff3e0; color: #e65100; cursor: default; align-items: center; justify-content: center; padding: 0; }
+      .seat--driver::before, .seat--driver::after { display: none; }
+      .seat-number { position: relative; z-index: 1; line-height: 1; }
       .driver-icon { font-size: 1.1rem; }
       .seat-legend { margin-top: 1rem; display: flex; gap: 1.5rem; flex-wrap: wrap; }
       .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-muted); }

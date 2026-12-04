@@ -39,6 +39,10 @@ export const API_ENDPOINTS = {
     seatLayout: (busId: string) => `/buses/${busId}/seat-layout`,
     setSeatStatus: (busId: string, seatId: string) => `/buses/${busId}/seat-layout/seats/${seatId}/status`,
     reclassifySeat: (busId: string, seatId: string) => `/buses/${busId}/seat-layout/seats/${seatId}/class`,
+    ticketTemplate: (busId: string) => `/buses/${busId}/ticket-template`,
+    ticketTemplateImage: (busId: string) => `/buses/${busId}/ticket-template/image`,
+    ticketTemplatePreview: (busId: string) => `/buses/${busId}/ticket-template/preview`,
+    ticketTemplateLayout: (busId: string) => `/buses/${busId}/ticket-template/layout`,
   },
   schedules: {
     list: '/schedules',

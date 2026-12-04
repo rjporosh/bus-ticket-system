@@ -274,10 +274,14 @@ import {
       margin-bottom: 1rem;
     }
     .seat-cell {
-      width: 44px; height: 44px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; width: 42px; height: 50px; border-radius: 9px 9px 13px 13px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 5px;
       font-size: 0.7rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
-      background: #fff; border: 2px solid #e0e0e0; color: #333;
+      background: #fff; border: 1.5px solid #b7c8c5; color: #315e59; box-shadow: inset 0 -3px 0 rgba(0,0,0,.08);
     }
+    .seat-cell::before { content: ""; position: absolute; top: 4px; left: 7px; right: 7px; height: 17px; border: 1px solid currentColor; border-radius: 6px 6px 4px 4px; background: rgba(0,0,0,.04); }
+    .seat-cell::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 17px; height: 13px; border: 1px solid currentColor; border-radius: 5px; }
+    .seat-label, .passenger-info { position: relative; z-index: 1; line-height: 1; }
     .seat-cell:hover:not(.sold):not(.out-of-service):not(.driver-seat) { border-color: #1a73e8; transform: scale(1.05); }
     .seat-cell.selected { background: #1a73e8; color: #fff; border-color: #1a73e8; }
     .seat-cell.current { box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.35); }
@@ -285,7 +289,8 @@ import {
     .seat-cell.sold.male { background: #e3f2fd; border-color: #90caf9; color: #1565c0; }
     .seat-cell.sold.female { background: #fce4ec; border-color: #f48fb1; color: #c2185b; }
     .seat-cell.out-of-service { background: #f5f5f5; color: #9e9e9e; border-color: #e0e0e0; cursor: not-allowed; text-decoration: line-through; }
-    .seat-cell.driver-seat { background: #fff3e0; border-color: #ff9800; color: #e65100; cursor: default; }
+    .seat-cell.driver-seat { background: #fff3e0; border-color: #ff9800; color: #e65100; cursor: default; justify-content: center; padding: 0; }
+    .seat-cell.driver-seat::before, .seat-cell.driver-seat::after { display: none; }
     .driver-icon { font-size: 1.2rem; }
     .passenger-info { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
     .passenger-initials { font-size: 0.6rem; font-weight: 700; }
@@ -306,7 +311,9 @@ import {
     @media (max-width: 768px) {
       .booking-layout { grid-template-columns: 1fr; }
       .seat-grid { grid-template-columns: repeat(8, 1fr); }
-      .seat-cell { width: 32px; height: 32px; font-size: 0.65rem; }
+      .seat-cell { width: 34px; height: 42px; font-size: 0.6rem; }
+      .seat-cell::before { left: 5px; right: 5px; height: 14px; }
+      .seat-cell::after { left: 4px; right: 4px; bottom: 14px; height: 10px; }
     }
   `]
 })

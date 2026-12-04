@@ -51,9 +51,10 @@ public class Bus : BaseEntity
     /// </summary>
     public void AssignSeatLayout(SeatLayout layout)
     {
-        if (layout.Seats.Count != TotalSeats)
+        var passengerSeatCount = layout.Seats.Count(seat => !seat.IsDriver);
+        if (passengerSeatCount != TotalSeats)
             throw new DomainException(
-                $"Seat layout has {layout.Seats.Count} seats but bus is configured for {TotalSeats}.");
+                $"Seat layout has {passengerSeatCount} passenger seats but bus is configured for {TotalSeats}.");
 
         SeatLayout = layout;
     }

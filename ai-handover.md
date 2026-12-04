@@ -1,169 +1,166 @@
-# HANDOFF UPDATE — RealBus Rear-Aisle Seats + Immutable Bus-Specific PDF Tickets
+# AI Handover — RealBus Seat Persistence + Admin Ticket Template UI
 
-**Handoff date:** 2026-12-04
-**Scope source:** `Pasted text(1).txt` (the user's final implementation command; authoritative)
-**Repository archive received:** `BusTicketingSystem.zip`
-**Implementation status of this handoff pass:** **No source-code implementation was performed in this pass.** The repository was inspected and this handover was updated so the next agent can resume without repeating the initial audit.
+**Date:** 2026-12-04
+**Branch:** `upgrade/dotnet11-nextjs-dynamic-tickets`
+**Input archive:** `BusTicketingSystem_handoff.zip`
+**Current state:** Implementation pass completed; build/test verification is blocked by missing .NET SDK and incomplete npm dependency installation. Do not claim the project is build-clean until verified in a complete environment.
 
-> Important: Do not interpret the existing features listed below as completion of the new requested scope. This pass did not add rear-aisle seats, PDF template support, immutable template revisions, or generated PDF storage.
+## 1. User request / acceptance criteria
 
-## 1. What was inspected / established
+- RealBus final passenger row must support 0, 1, or 2 actual passenger seats placed in the aisle gap, without creating a new row.
+- Admin must be able to save this configuration for an existing bus; previously only the create form sent the setting.
+- Driver position is visual-only. It must not be counted as a passenger seat or sold as a ticket.
+- Seat appearance should be chair-like and consistent across Admin, Angular Client and Next.js Web Client.
+- The existing bus-specific ticket-template API already exists. Implement its workflow in the Admin UI; do not duplicate the backend feature.
+- Preserve seat IDs and ticket references. If a seat-count reduction would require removing seats, reject it rather than deleting historical records.
+- Return the full project ZIP including `.git` history. Keep this handover updated with exact verification status and a next-agent continuation prompt.
 
-- The archive extracts to `BusTicketingSystem/` and contains the full solution, three frontend applications, tests, database artifacts, and existing handover documents.
-- The working tree reported no uncommitted changes at inspection time (`git status --short` returned empty).
-- Existing repository `ai-handover.md` is an older handover dated 2026-08-18, focused on authentication/localization. It remains useful historical context but does not describe the newly requested work.
-- `docs/TICKET-TEMPLATES.md` documents an existing **image-based HTML print ticket** implementation, not the requested immutable PDF ticket pipeline.
-- The existing ticket-template document says uploads currently accept PNG/JPEG/WebP, with PDF scans not accepted; it describes one mutable `BusTicketTemplates` row per bus and HTML rendering through `GET /api/v1/booking/tickets/{id}/print`.
-- Existing ticket field keys documented there are `ticketNumber`, `passengerName`, `mobileNumber`, `route`, `bus`, `seat`, `travelDate`, `departure`, `fare`, `status`, and `qr`. The requested scope adds fields such as registration number and booking date, and requires a PDF output.
-- The prior handover describes an existing RealBus `LastRowConfig` feature, but does **not** establish that additional rear-aisle chairs inside the final row exist. Do not assume that they do.
-- The repository already has a substantial prior feature history. Preserve it; do not rewrite working booking, StandardGrid, HTML print, or template editor modules wholesale.
+## 2. Completed in this pass
 
-## 2. What was fixed in this pass
+### 2.1 Existing-bus RealBus seat configuration now saves
 
-- Updated this root `ai-handover.md` with the authoritative new scope, inspected baseline, remaining work, acceptance checks, and an exact next-agent command.
-- No application source, database schema, migrations, tests, or frontend files were changed in this pass.
-- No builds or tests were run in this pass. Therefore, no new verification claim is made.
+- Extended `UpdateBusCommand` / `UpdateBusRequest` with optional `LayoutConfigJson`.
+- Admin Fleet > Edit Bus now exposes the rear-aisle seat selector for existing RealBus buses and submits the configuration through the existing bus update endpoint.
+- The update handler loads the existing seat collection, updates the layout config, adds the additional final-row `Seat` entities, and updates `Bus.TotalSeats`.
+- Only additive capacity changes are supported. Reducing final-row passenger capacity is rejected with a validation message because seats may be referenced by ticket history. No existing seat is deleted or replaced.
+- Validation covers rear aisle seats (0–2), aisle gap (0–3), and left/right group values (0–10).
+- The final-row aisle seats remain within the existing last row. Their persisted IDs are recorded in `RealBusConfig.RearAisleSeatIds`, so both backend layout and availability DTO mappers position the actual new seat records in the aisle rather than shifting an existing passenger seat into it. Older configs without IDs retain the legacy index-based mapping.
+- Admin edit form initializes its row/column values from the existing bus, not hardcoded 6×4 defaults.
 
-## 3. Existing functionality to reuse (verify in code before changing)
+### 2.2 Driver is no longer a passenger seat
 
-- RealBus layout and `LastRowConfig` support are described in the older handover.
-- Booking uses real passenger `Ticket` records and existing ticket numbering. Continue using the existing `TicketNumber`; do not create a BookingReference field/entity.
-- Existing image ticket-template upload/editor and HTML print endpoint are described in `docs/TICKET-TEMPLATES.md`. Extend the existing workflow where practical.
-- Existing QR-code ticket functionality is described in the older handover. Reuse it if compatible; QR is optional if the existing architecture does not support it safely.
-- Existing admin and client portals already contain booking/ticket workflows. Inspect the Next.js web client separately; do not assume it has the same implementation as Angular.
+- Newly generated RealBus layouts label the driver position `DRIVER`, with `ColumnNumber = 0`.
+- The first passenger seat is now `A1`; the driver is not `A1`.
+- `Bus.TotalSeats` and `Bus.AssignSeatLayout` count only seats where `IsDriver == false`.
+- Admin capacity preview no longer adds the driver to passenger capacity.
+- Existing single-ticket and batch-ticket sale handlers retain the `IsDriver` sale guard, protecting legacy driver records too.
+- Existing legacy driver rows are not automatically renamed; their IDs are preserved and sale protection remains active.
 
-## 4. Required implementation — authoritative scope
+### 2.3 Admin ticket-template UI implemented using existing APIs
 
-Implement only:
-1. Realistic RealBus seat layouts, including **0/1/2 additional passenger seats positioned inside the aisle gap of the final passenger row**.
-2. Bus-specific uploaded ticket templates and **one independent immutable PDF per Ticket/Seat**.
+Added a Ticket Design action to each bus row in Admin Fleet. The dialog supports:
+- Reading current template settings and loading the saved template image.
+- Uploading PNG, JPEG or WebP (client-side 5 MB/type checks; server remains authoritative).
+- Editing the existing field-placement JSON.
+- Saving/replacing the image and field layout.
+- Saving field layout without re-uploading.
+- Opening the existing sample HTML preview endpoint.
+- Removing the custom design and reverting to the system-generated ticket.
 
-The full authoritative requirements are in the user-provided `Pasted text(1).txt`. Read that file first if available. The critical requirements are summarized here:
+Added `BusesService` methods and endpoint constants for:
+- `GET /buses/{id}/ticket-template`
+- `GET /buses/{id}/ticket-template/image`
+- `GET /buses/{id}/ticket-template/preview`
+- `PUT /buses/{id}/ticket-template`
+- `PUT /buses/{id}/ticket-template/layout`
+- `DELETE /buses/{id}/ticket-template`
 
-### 4.1 Rear aisle seats — exact physical position
+The preview API returns HTML, so `ApiService.getText()` was added rather than parsing HTML as JSON.
 
-- These seats belong **inside the existing final passenger row**, in the middle aisle gap between the left and right seat groups.
-- Never append another row after the last row.
-- Never put them in any earlier row.
-- Configured count must be exactly 0, 1, or 2.
-- Preserve left/right groups and configured aisle gap.
-- They must be real passenger Seat records with unique IDs and unique seat numbers, correct row and coordinates, and full booking/availability/sale/ticket support.
-- Layout preview and all booking clients must show the same backend-calculated arrangement.
-- Ordinary aisle spacing is not a seat.
+**Scope limitation:** this first Admin UI is an upload + JSON field-placement editor + sample preview. It is not a drag-and-drop canvas. Backend currently accepts PNG/JPEG/WebP and renders HTML; PDF template upload and generated PDF ticket files are not implemented. Do not advertise PDF functionality.
 
-### 4.2 Driver
+### 2.4 Seat visuals across portals
 
-- Display driver at front-right.
-- Newly generated driver marker is visual-only and non-bookable, consumes no passenger numbering/count.
-- Preserve old `IsDriver` records and IDs; keep backward compatibility and do not casually delete/migrate them.
-- Existing driver rows must never become bookable passengers.
+The previous uncommitted handoff changes already converted the Angular Admin and Angular Client seat CSS to chair-like silhouettes. Next.js Web Client already used chair-like pseudo-elements. These changes are retained in the current working tree and included in the commit for this pass. Verify the three actual portals together before release.
 
-### 4.3 Frontends
+### 2.5 Tests added
 
-All three must be consistent and consume backend coordinates/data:
-- Angular Admin: bus configuration, seat-map preview/admin, ticket upload, PDF preview via pdf.js, field-position editor.
-- Angular Client: realistic seat selection, rear aisle seats, driver marker, PDF view/download.
-- Next.js Web Client: same seat arrangement/selection/availability, PDF view/download.
-- Chair visual states: available, selected, sold/booked, out-of-service, driver. Show cushion, backrest/headrest, armrests, seat number, and driver/steering-wheel representation. Responsive mobile layout.
-- Admin bus form: driver enable/disable, front-right position, aisle gap, per-row left/right counts, last-row left/right override, rear aisle count 0/1/2, and live preview if practical.
+Added domain tests for:
+- Adding one real rear-aisle seat to an existing RealBus layout while preserving existing seat IDs.
+- Rejecting a reduction in final-row seat count.
+- Driver labelled `DRIVER`, passenger `A1`, and driver excluded from passenger capacity.
 
-### 4.4 PDF template and immutable history
+Existing tests for 0/1/2 rear aisle seats and invalid values are retained.
 
-- Admin upload: PDF, JPG/JPEG, PNG. Validate file signatures, not only extension or MIME. Retain existing image upload compatibility.
-- Reuse/extend the template editor for dynamic field positions. Required fields: Ticket Number, Bus Number, Registration Number (if applicable), Passenger Name/Phone, Route, Journey Date, Departure Time, Seat Number, Fare, Booking Date, QR if supported.
-- Render the actual uploaded template; do not substitute a generic design.
-- Generate one independent PDF for each Ticket/Seat.
-- **Historical immutability:** each generated ticket must retain the exact template revision/content and field positions used at issue time. Replacing a bus template must not alter old tickets. Retry must use the original revision, never the latest one.
-- Store generated PDF bytes in the database, consistent with existing storage patterns. Add `GeneratedTickets` only if necessary.
-- Make generation idempotent and retry-safe; PDF failures must not duplicate paid bookings/tickets.
-- Authenticated endpoint, e.g. `GET /api/v1/booking/tickets/{id}/pdf`, must enforce existing ticket ownership/authorization and return `application/pdf` with a correct filename.
-- PDFsharp is approved only if its actual PDF import/edit/render capabilities and license fit. Do not add AGPL dependencies without approval. pdf.js is approved for Angular Admin preview.
+## 3. Important implementation notes / remaining risks
 
-### 4.5 Six decisions — immutable
+1. **No build/test verification yet.** `dotnet` is not installed in this execution environment. `npm ci` timed out; offline install failed because `zone.js` was not cached. A build attempt against the incomplete `node_modules` failed because the Angular CLI executable was unavailable (`ng: Permission denied`). No backend or frontend test suite has passed in this environment.
+2. The existing-bus edit flow currently supports adding rear-aisle capacity, not reducing it. This is intentional to avoid deleting historical seat identities. If removal is later required, first query all tickets (including cancelled/history records), define a safe migration/retirement strategy, and preserve ticket rendering semantics.
+3. The `UpdateRealBusConfig` method appends the additional seat records while the DTO coordinate mapper positions the final-row seats by ordered passenger seat index. Verify seat numbering and visual positions with actual seeded buses, especially when a driver is configured and when the last row has a custom left/right split.
+4. The driver label change applies to newly generated layouts. Existing legacy driver seats may still have an `A1` label; they remain marked `IsDriver`, displayed as driver positions, excluded from passenger counts on bus edits, and blocked by sale handlers. Do not bulk rename legacy seats without checking ticket history.
+5. Admin ticket-template UI edits placement JSON directly. A future UI improvement can replace the JSON editor with a drag-and-drop field overlay, but keep the current API contract and field validation.
+6. Ticket-template backend remains image-backed HTML/print only. No PDF upload, immutable template revision snapshots, per-ticket PDF generation, PDF storage, or PDF download endpoint exists.
+7. The Admin upload dialog validates type/size on the client, but server signature validation and 5 MB limits remain authoritative. Test malformed files and API errors.
+8. Do not claim “0 warnings / 0 errors / 0 runtime errors” until all builds, tests and browser flows have been run successfully.
 
-1. Use existing `TicketNumber`; no separate BookingReference entity/column.
-2. One independent PDF per Ticket/Seat.
-3. Store generated PDF bytes in the database.
-4. PDFsharp only after compatibility verification; no AGPL without explicit approval.
-5. pdf.js for Angular Admin PDF preview.
-6. Preserve existing `IsDriver` records and IDs; render front-right and maintain booking compatibility.
+## 4. Files changed in this pass / retained working tree
 
-## 5. Suggested execution order (do not redo the audit)
+- `src/Core/BusTicketing.Domain/Entities/Bus.cs`
+- `src/Core/BusTicketing.Domain/Entities/SeatLayout.cs`
+- `src/Core/BusTicketing.Application/Features/Buses/BusFeature.cs`
+- `src/Presentation/BusTicketing.Api/Controllers/V1/BusesController.cs`
+- `tests/BusTicketing.UnitTests/Domain/SeatLayoutTests.cs`
+- `frontend/bus-ticketing-admin/src/app/core/config/api-endpoints.ts`
+- `frontend/bus-ticketing-admin/src/app/core/services/api.service.ts`
+- `frontend/bus-ticketing-admin/src/app/core/services/feature-services.ts`
+- `frontend/bus-ticketing-admin/src/app/features/buses/buses.component.ts`
+- `frontend/bus-ticketing-admin/src/app/features/booking/booking.component.ts`
+- `frontend/bus-ticketing-client/src/app/features/booking/booking.component.ts`
+- `src/Core/BusTicketing.Application/Features/Booking/GetAvailableSeats.cs`
+- `src/Core/BusTicketing.Application/Features/Booking/SellTicket.cs`
+- `src/Core/BusTicketing.Application/Features/Booking/SellTicketsCommand.cs`
+- `src/Core/BusTicketing.Application/Features/SeatLayouts/SeatLayoutFeature.cs`
+- `docs/TICKET-TEMPLATES.md`
+- `ai-handover.md`
 
-1. Read this handover and the authoritative pasted specification. Inspect current code in the exact affected areas only.
-2. Inspect domain Seat/SeatLayout/RealBusConfig entities, generation service, DTOs, availability query, booking/selling/availability handlers, API endpoints, and existing tests. Trace the entire seat lifecycle.
-3. Trace existing ticket-template entity/configuration/upload/editor/HTML renderer, ticket issue transaction, authorization, and storage conventions. Check all three frontends.
-4. Write a concise implementation map with exact files and migration decision, then proceed directly to code in the same run. Do not stop at another audit or plan.
-5. Implement backend domain/API/data logic first, with tests. Centralize coordinate calculation in one backend service/class and make all relevant APIs use it.
-6. Implement the Angular Admin, Angular Client, and Next.js UI consistently. Reuse existing components and styles where possible.
-7. Implement template revisions/snapshots and immutable per-ticket PDF storage/generation. Confirm library capabilities and licensing before adding a dependency.
-8. Add/adjust unit and integration tests. Build/test every frontend and backend where environment permits.
-9. Update `docs/TICKET-TEMPLATES.md`, root `ai-handover.md`, and relevant release notes with actual verified outcomes.
-10. Package the complete repository as a ZIP for handoff only if asked; never claim tests/builds passed unless commands actually passed.
+Some frontend seat visual and booking changes were already present as uncommitted work in the supplied archive; they are intentionally retained and committed with this pass.
 
-## 6. Acceptance checklist for the next agent
+## 5. Verification performed
 
-- [ ] Rear aisle count 0 renders no aisle seats.
-- [ ] Count 1 renders exactly one bookable seat in the aisle gap of the final row.
-- [ ] Count 2 renders exactly two bookable seats in that same gap/final row.
-- [ ] No additional row is created after the final row.
-- [ ] Left/right groups and aisle width remain correct.
-- [ ] Seat IDs/numbers are unique; all booking, availability, selling, and ticket paths support these seats.
-- [ ] Driver is front-right, visual-only for new layouts, and excluded from passenger counts/numbering/booking.
-- [ ] Legacy `IsDriver` rows and IDs remain compatible and non-bookable.
-- [ ] Backend coordinate logic is centralized; all three frontends use the same API coordinates.
-- [ ] All three frontends show consistent chair shapes and state styling.
-- [ ] Admin configuration exposes all requested RealBus settings and validates count 0–2.
-- [ ] PDF/JPG/JPEG/PNG template upload works with signature validation; existing image compatibility retained.
-- [ ] Field editor supports the required dynamic fields and PDF preview uses pdf.js in Admin.
-- [ ] One independent PDF is generated per ticket/seat and matches the uploaded template.
-- [ ] Ticket PDF bytes and exact template revision/positions are immutable per ticket.
-- [ ] Retry uses the original revision and is idempotent.
-- [ ] PDF generation failure cannot duplicate a paid booking/ticket.
-- [ ] Authenticated PDF endpoint enforces existing ownership/authorization.
-- [ ] StandardGrid and existing booking behavior remain intact.
-- [ ] Backend + all frontend builds/tests pass, or each unverified command and reason is reported.
+| Check | Result |
+|---|---|
+| `git diff --check` | Passed (no whitespace errors) |
+| .NET build / xUnit | Not run — `dotnet` executable is unavailable |
+| Admin `npm ci` | Timed out in this environment |
+| Admin offline `npm ci` | Failed — required package tarball not cached |
+| Admin `npm run build` | Not completed — incomplete install, Angular CLI executable unavailable |
+| Angular Client build/tests | Not run |
+| Next.js Web build/tests | Not run |
+| Browser/runtime verification | Not run |
 
-## 7. Verification commands
+Run the complete verification below in an environment with .NET 11 SDK, Node 22/npm and network access to the configured package feeds.
 
-Run from repository root (adjust only if project scripts show different names):
+## 6. Required next work — exact order
 
-```bash
-dotnet build BusTicketingSystem.sln
-dotnet test tests/BusTicketing.UnitTests/
-dotnet test tests/BusTicketing.IntegrationTests/
+1. Read this file first. Inspect current commit and `git status`; do not redo the repository-wide audit.
+2. Restore NuGet/npm dependencies and run backend build + all unit/integration tests.
+3. Build/test Admin Angular, Client Angular and Next.js Web separately; fix all warnings/errors rather than suppressing them.
+4. Verify create and edit of RealBus layouts with rear aisle values 0, 1, 2. Confirm no new row is created, final-row gap seats are chair-shaped, passenger seat A1 is distinct from driver, and `Bus.TotalSeats` excludes the driver.
+5. Verify existing-bus update preserves all prior seat IDs and ticket references. Test an attempted capacity reduction and confirm it returns a validation response without changing the database.
+6. Verify single and batch ticket sales cannot sell either new or legacy driver positions.
+7. In Admin > Fleet > Ticket Design, test upload, saved image load, JSON layout save, sample preview, remove/revert, bad MIME/signature, oversized file, and concurrent update errors.
+8. Test the same seat layout in all three portals against the same bus and schedule. Check mobile/responsive layout and seat-state colours.
+9. Update this handover with exact command outputs and any remaining issues. Only claim zero build warnings/errors/runtime errors if the complete checks prove it.
+10. If the execution budget is low, stop cleanly, update this handover, commit the work with a professional conventional commit message, and return a ZIP containing the complete `.git` history.
 
-cd frontend/bus-ticketing-admin && npm ci && npm run build
-cd ../bus-ticketing-client && npm ci && npm run build
-cd ../bus-ticketing-web && npm ci && npm run build
-```
-
-Also run frontend test scripts if present (`npm run` to inspect scripts). If the .NET SDK, NuGet, PostgreSQL, or another dependency is unavailable, report it explicitly and do not mark backend verification complete.
-
-## 8. Exact command for the next AI agent
-
-Paste the following as the next agent's first instruction after uploading/opening this repository:
+## 7. Exact continuation prompt for the next agent
 
 ```text
-Continue implementation in the existing BusTicketingSystem repository from the exact current state. Read root ai-handover.md and the authoritative user specification (Pasted text(1).txt) first. Treat the six architectural decisions and all acceptance criteria in that specification as immutable.
+Continue in the existing BusTicketingSystem repository at the current HEAD. Read root ai-handover.md first and inspect git status. Do not redo the broad repository audit.
 
-Do not repeat a broad audit, do not rewrite working modules, and do not stop after another plan. Inspect only the exact code paths needed to validate the handover, then implement the remaining work end-to-end.
+The previous pass implemented:
+- Existing RealBus edit now saves LayoutConfigJson and adds real passenger seat records for RearAisleSeats 0–2 in the existing final row only.
+- Capacity reduction is intentionally rejected to preserve seat IDs and ticket history.
+- Newly generated driver position is labelled DRIVER at column 0; passenger A1 is separate. Driver seats are excluded from Bus.TotalSeats and blocked by sale handlers.
+- Admin Fleet has a Ticket Design dialog using the existing bus ticket-template APIs: upload PNG/JPEG/WebP, load image, edit/save field-placement JSON, sample HTML preview, and remove template.
+- Existing chair-like visuals in Angular Admin, Angular Client and Next.js Web Client are retained.
 
-CRITICAL SEAT POSITION: additional rear aisle seats are INSIDE THE EXISTING LAST PASSENGER ROW, physically in the middle aisle gap between the existing left and right seat groups. They are NOT behind the last row and must NOT create a new row. Count is exactly 0, 1, or 2. They are real uniquely identified, numbered, bookable passenger Seat records. Preserve left/right groups and aisle spacing. Driver is front-right, visual-only for new layouts, not numbered/bookable; preserve all existing IsDriver records and IDs.
+First restore dependencies. Run:
+  dotnet restore BusTicketingSystem.sln
+  dotnet build BusTicketingSystem.sln --no-restore
+  dotnet test BusTicketingSystem.sln --no-build
+  cd frontend/bus-ticketing-admin && npm ci && npm run build && npm test -- --watch=false
+  cd ../bus-ticketing-client && npm ci && npm run build && npm test -- --watch=false
+  cd ../bus-ticketing-web && npm ci && npm run build
 
-Centralize backend seat-coordinate calculation and make all seat/layout/availability/booking APIs and all three frontends (Angular Admin, Angular Client, Next.js Web Client) use the same coordinates. Implement realistic responsive chair visuals and all requested RealBus configuration controls. Preserve StandardGrid and existing booking behavior.
+Adjust the frontend commands only if package.json scripts show the actual project script names. Run them from the correct project directories and record exact output.
 
-Implement bus-specific PDF/JPG/JPEG/PNG template upload with file-signature validation, field-position editing, pdf.js preview in Angular Admin, and actual template-preserving PDF generation. Generate one independent PDF per Ticket/Seat, store bytes in the database, and snapshot the exact template revision/content/field positions per issued ticket. Replacing a bus template must never alter old tickets. Retry must use the original snapshot and be idempotent; failures must not duplicate paid bookings/tickets. Add an authenticated ownership-protected GET /booking/tickets/{id}/pdf endpoint returning application/pdf.
+Fix compile warnings/errors/runtime errors. Then verify all three portals against the same RealBus: rear aisle 0/1/2, final-row-only seats, chair silhouettes, driver is not passenger A1 and is not included in passenger capacity, ticket sale rejects driver, seat identity/history preservation, and attempted seat-count reduction safely fails. Verify Admin ticket-template upload/image load/layout save/preview/remove and invalid/oversized file handling.
 
-Use existing TicketNumber; do not add BookingReference. PDFsharp is conditional on verified import/edit/render capability and acceptable license; never introduce AGPL without approval. Preserve existing IsDriver records/IDs. Use pdf.js for Admin preview.
-
-Before adding dependencies, verify library API compatibility, license, and framework compatibility. Avoid migrations unless necessary; explain any required migration and why. Add focused unit/integration tests. Build and test backend plus all three frontends. Do not touch email, SMS, payments, notifications, or unrelated features.
-
-Do not claim anything is verified unless the command actually passed. Update ai-handover.md and docs/TICKET-TEMPLATES.md with exact files changed, migrations, completed fixes, test/build outputs, and remaining work. When context/token budget is getting low, STOP immediately at a clean point: update ai-handover.md with what was completed, exact files and verification, what remains, and this same precise continuation instruction; then return the whole repository as a ZIP. Do not start speculative refactors or redo completed work.
+Do not claim PDF support: current template API is image-backed HTML/print only. Do not implement an unrequested new PDF pipeline during this validation pass unless explicitly asked. Update ai-handover.md with exact verification results, commit using a conventional commit message, and return a complete ZIP including the full .git history. If any build/test cannot be run, state exactly why and leave a precise continuation note.
 ```
 
 
----
 
 # Previous handover history
 

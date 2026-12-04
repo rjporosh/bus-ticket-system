@@ -45,4 +45,8 @@ export class ApiService {
   getBlob(path: string, query?: QueryParams): Observable<Blob> {
     return this.http.get(`${this.baseUrl}${path}`, { params: buildParams(query), responseType: 'blob' });
   }
+
+  getText(path: string, query?: QueryParams): Observable<string> {
+    return this.http.get(`${this.baseUrl}${path}`, { params: buildParams(query), responseType: 'text' });
+  }
 }

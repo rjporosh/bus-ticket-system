@@ -71,6 +71,7 @@ public class SeatLayout : BaseEntity
         // Default real-bus config: driver seat front-left, then split evenly
         // left/right of the aisle, with an aisle gap of 1.
         var config = System.Text.Json.JsonSerializer.Deserialize<RealBusConfig>(configJson) ?? new RealBusConfig();
+        config.RearAisleSeatIds ??= new List<Guid>();
 
         // Default left/right split when the caller didn't provide an explicit
         // per-row breakdown: derive it from 'columns' (the actual number of
@@ -86,8 +87,8 @@ public class SeatLayout : BaseEntity
 
             if (r == 0 && config.DriverSeat)
             {
-                layout._seats.Add(Seat.Create(layout.Id, $"{rowLabel}{seatIndex}", rowLabel.ToString(), seatIndex, defaultClass, true));
-                seatIndex++;
+                // The driver is a visual position, never a passenger seat number.
+                layout._seats.Add(Seat.Create(layout.Id, "DRIVER", rowLabel.ToString(), 0, defaultClass, true));
             }
 
             var leftSeats = r == rows - 1 && config.LastRowConfig != null
@@ -96,6 +97,9 @@ public class SeatLayout : BaseEntity
             var rightSeats = r == rows - 1 && config.LastRowConfig != null
                 ? config.LastRowConfig.Right
                 : (config.SeatsPerRow != null && config.SeatsPerRow.Count > r ? config.SeatsPerRow[r].Right : defaultRight);
+            var rearAisleSeats = r == rows - 1 ? config.RearAisleSeats : 0;
+            if (rearAisleSeats is < 0 or > 2)
+                throw new DomainException("Rear aisle seats in the last row must be between 0 and 2.");
 
             for (var s = 0; s < leftSeats; s++)
             {
@@ -103,22 +107,89 @@ public class SeatLayout : BaseEntity
                 seatIndex++;
             }
 
-            // The aisle is a walking-gap visual only (see visualCol mapping in
-            // SeatLayoutFeature/GetAvailableSeats); it must never consume a
-            // seat-number index or cause a number to be skipped, so seatIndex
-            // is deliberately NOT advanced by config.AisleGap here.
+            // Optional real passenger seats occupy the middle aisle gap of the
+            // FINAL passenger row only. They are generated before the right-hand
+            // group so their persisted order and visual coordinates stay aligned.
+            // They are never appended as a new row and never affect earlier rows.
+            for (var s = 0; s < rearAisleSeats; s++)
+            {
+                var rearSeat = Seat.Create(layout.Id, $"{rowLabel}{seatIndex}", rowLabel.ToString(), seatIndex, defaultClass);
+                layout._seats.Add(rearSeat);
+                config.RearAisleSeatIds.Add(rearSeat.Id);
+                seatIndex++;
+            }
 
+            // Ordinary aisle spacing consumes no seat number.
             for (var s = 0; s < rightSeats; s++)
             {
                 layout._seats.Add(Seat.Create(layout.Id, $"{rowLabel}{seatIndex}", rowLabel.ToString(), seatIndex, defaultClass));
                 seatIndex++;
             }
         }
+
+        layout.LayoutConfigJson = System.Text.Json.JsonSerializer.Serialize(config);
     }
 
-    public void SetLayoutConfig(string? configJson)
+    public IReadOnlyList<Seat> UpdateRealBusConfig(string configJson)
     {
-        LayoutConfigJson = configJson;
+        if (LayoutType != BusTicketing.Domain.Enums.LayoutType.RealBus)
+            throw new DomainException("Only RealBus layouts support aisle-seat configuration updates.");
+
+        RealBusConfig config;
+        try
+        {
+            config = System.Text.Json.JsonSerializer.Deserialize<RealBusConfig>(configJson)
+                ?? throw new DomainException("Invalid RealBus layout configuration.");
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            throw new DomainException("RealBus layout configuration must be valid JSON.");
+        }
+
+        if (config.RearAisleSeats is < 0 or > 2)
+            throw new DomainException("Rear aisle seats in the last row must be between 0 and 2.");
+        if (config.AisleGap is < 0 or > 3)
+            throw new DomainException("Aisle gap must be between 0 and 3.");
+        if (config.SeatsPerRow?.Any(row => row.Left is < 0 or > 10 || row.Right is < 0 or > 10) == true
+            || (config.LastRowConfig is not null && (config.LastRowConfig.Left is < 0 or > 10 || config.LastRowConfig.Right is < 0 or > 10)))
+            throw new DomainException("Each left/right seat group must be between 0 and 10.");
+
+        var existingConfig = string.IsNullOrWhiteSpace(LayoutConfigJson)
+            ? new RealBusConfig()
+            : System.Text.Json.JsonSerializer.Deserialize<RealBusConfig>(LayoutConfigJson) ?? new RealBusConfig();
+        config.RearAisleSeatIds ??= existingConfig.RearAisleSeatIds ?? new List<Guid>();
+
+        var lastRow = ((char)('A' + Rows - 1)).ToString();
+        var lastRowPassengers = _seats.Where(s => s.RowLabel == lastRow && !s.IsDriver)
+            .OrderBy(s => s.ColumnNumber).ToList();
+        var lastConfig = config.LastRowConfig
+            ?? (config.SeatsPerRow != null && config.SeatsPerRow.Count >= Rows ? config.SeatsPerRow[Rows - 1] : null);
+        var defaultLeft = (Columns + 1) / 2;
+        var defaultRight = Columns / 2;
+        var leftSeatCount = lastConfig?.Left ?? defaultLeft;
+        var desiredCount = leftSeatCount + (lastConfig?.Right ?? defaultRight) + config.RearAisleSeats;
+        if (config.RearAisleSeatIds.Count == 0 && existingConfig.RearAisleSeats > 0)
+        {
+            config.RearAisleSeatIds.AddRange(lastRowPassengers.Skip(leftSeatCount)
+                .Take(existingConfig.RearAisleSeats).Select(seat => seat.Id));
+        }
+
+        if (desiredCount < lastRowPassengers.Count)
+            throw new DomainException("Reducing the last-row seat count is not supported because existing seat and ticket history must be preserved. You can add aisle seats without removing existing seats.");
+
+        var added = new List<Seat>();
+        var nextColumn = lastRowPassengers.Count == 0 ? 1 : lastRowPassengers.Max(s => s.ColumnNumber) + 1;
+        while (lastRowPassengers.Count + added.Count < desiredCount)
+        {
+            var column = nextColumn++;
+            var seat = Seat.Create(Id, $"{lastRow}{column}", lastRow, column, SeatClass.Economy);
+            _seats.Add(seat);
+            added.Add(seat);
+            config.RearAisleSeatIds.Add(seat.Id);
+        }
+
+        LayoutConfigJson = System.Text.Json.JsonSerializer.Serialize(config);
+        return added;
     }
 }
 
@@ -126,6 +197,10 @@ public class RealBusConfig
 {
     public bool DriverSeat { get; set; } = true;
     public int AisleGap { get; set; } = 1;
+    /// <summary>0-2 real passenger seats inserted inside the middle aisle gap of the final row only.</summary>
+    public int RearAisleSeats { get; set; } = 0;
+    /// <summary>Persistent identity of actual seats occupying the final-row aisle gap.</summary>
+    public List<Guid> RearAisleSeatIds { get; set; } = new();
     public List<RowSeatGroup>? SeatsPerRow { get; set; }
     public RowSeatGroup? LastRowConfig { get; set; }
 }

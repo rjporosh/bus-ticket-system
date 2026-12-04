@@ -49,6 +49,43 @@ public class SeatLayoutTests
         act.Should().Throw<DomainException>().WithMessage("*24*");
     }
 
+    [Theory]
+    [InlineData(0, 8)]
+    [InlineData(1, 9)]
+    [InlineData(2, 10)]
+    public void Generate_RealBus_RearAisleSeatsBelongToFinalRow(int rearAisleSeats, int expectedSeatCount)
+    {
+        var config = System.Text.Json.JsonSerializer.Serialize(new RealBusConfig
+        {
+            DriverSeat = false,
+            AisleGap = 1,
+            SeatsPerRow = new List<RowSeatGroup>
+            {
+                new() { Left = 2, Right = 2 },
+                new() { Left = 2, Right = 2 }
+            },
+            RearAisleSeats = rearAisleSeats
+        });
+
+        var layout = SeatLayout.Generate(Guid.NewGuid(), 2, 4, layoutType: LayoutType.RealBus, layoutConfigJson: config);
+        var finalRow = layout.Seats.Where(s => s.RowLabel == "B").ToList();
+
+        layout.Seats.Should().HaveCount(expectedSeatCount);
+        finalRow.Should().HaveCount(4 + rearAisleSeats);
+        finalRow.Select(s => s.SeatNumber).Should().OnlyHaveUniqueItems();
+        layout.Seats.Select(s => s.RowLabel).Distinct().Should().BeEquivalentTo(new[] { "A", "B" });
+        finalRow.Select(s => s.SeatNumber).Should().BeEquivalentTo(
+            Enumerable.Range(1, 4 + rearAisleSeats).Select(i => $"B{i}"));
+    }
+
+    [Fact]
+    public void Generate_RealBus_RejectsMoreThanTwoRearAisleSeats()
+    {
+        var config = System.Text.Json.JsonSerializer.Serialize(new RealBusConfig { RearAisleSeats = 3 });
+        var act = () => SeatLayout.Generate(Guid.NewGuid(), 2, 4, layoutType: LayoutType.RealBus, layoutConfigJson: config);
+        act.Should().Throw<DomainException>().WithMessage("*between 0 and 2*");
+    }
+
     [Fact]
     public void Seat_SetOutOfService_ThenSetInService_RoundTrips()
     {

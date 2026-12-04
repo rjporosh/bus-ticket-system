@@ -88,6 +88,7 @@ import { BusDto, SeatClassLabel, SeatDto, SeatLayoutDto, LayoutType } from '../.
               <button mat-icon-button (click)="viewSeatMap(b)" matTooltip="View seat map" aria-label="View seat map">
                 <mat-icon>event_seat</mat-icon>
               </button>
+              <button mat-icon-button (click)="openTicketTemplate(b)" matTooltip="Ticket design" aria-label="Ticket design"><mat-icon>receipt_long</mat-icon></button>
               <button mat-icon-button (click)="openEditForm(b)" aria-label="Edit"><mat-icon>edit</mat-icon></button>
             </td>
           </ng-container>
@@ -187,6 +188,14 @@ export class BusesComponent implements OnInit {
   viewSeatMap(bus: BusDto): void {
     this.dialog.open(SeatMapDialogComponent, { width: '480px', data: bus });
   }
+
+  openTicketTemplate(bus: BusDto): void {
+    this.dialog.open(BusTicketTemplateDialogComponent, {
+      width: 'min(920px, 96vw)',
+      maxHeight: '92vh',
+      data: bus,
+    });
+  }
 }
 
 @Component({
@@ -235,6 +244,15 @@ export class BusesComponent implements OnInit {
                 <mat-label>Aisle Gap</mat-label>
                 <input matInput type="number" formControlName="aisleGap" min="0" max="3" />
               </mat-form-field>
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Real seats inside the last-row middle aisle</mat-label>
+                <mat-select formControlName="rearAisleSeats">
+                  <mat-option [value]="0">0 — Keep aisle empty</mat-option>
+                  <mat-option [value]="1">1 — One seat inside the last row</mat-option>
+                  <mat-option [value]="2">2 — Two seats inside the last row</mat-option>
+                </mat-select>
+                <mat-hint>These seats are part of the existing final row, never a new row.</mat-hint>
+              </mat-form-field>
               <p class="hint mono">Seats per row (Left | Right)</p>
               <div class="row-configs">
                 @for (row of rowConfigs(); track row.label) {
@@ -257,6 +275,19 @@ export class BusesComponent implements OnInit {
                   </div>
                 }
               </div>
+            </div>
+          }
+          @if (data && form.controls.layoutType.value === 1) {
+            <div class="real-bus-config">
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Real seats inside the last-row middle aisle</mat-label>
+                <mat-select formControlName="rearAisleSeats">
+                  <mat-option [value]="0">0 — Keep aisle empty</mat-option>
+                  <mat-option [value]="1">1 — Add one real seat</mat-option>
+                  <mat-option [value]="2">2 — Add two real seats</mat-option>
+                </mat-select>
+                <mat-hint>New seats are persisted in the existing final row. Existing seats and ticket IDs are preserved; reducing the row capacity is blocked.</mat-hint>
+              </mat-form-field>
             </div>
           }
           @if (form.controls['layoutType'].value !== 1) {
@@ -299,11 +330,12 @@ export class BusFormDialogComponent {
     number: [this.data?.number ?? '', Validators.required],
     operatorName: [this.data?.operatorName ?? '', Validators.required],
     registrationNumber: ['', this.data ? [] : Validators.required],
-    rows: [6, [Validators.required, Validators.min(1), Validators.max(26)]],
-    columns: [4, [Validators.required, Validators.min(1), Validators.max(10)]],
+    rows: [this.data?.seatLayoutRows ?? 6, [Validators.required, Validators.min(1), Validators.max(26)]],
+    columns: [this.data?.seatLayoutColumns ?? 4, [Validators.required, Validators.min(1), Validators.max(10)]],
     layoutType: [this.data?.seatLayoutType ?? 0, Validators.required],
     driverSeat: [true],
     aisleGap: [1, [Validators.required, Validators.min(0), Validators.max(3)]],
+    rearAisleSeats: [0, [Validators.required, Validators.min(0), Validators.max(2)]],
   });
 
   protected readonly rowConfigs = signal<{ label: string; left: number; right: number }[]>([]);
@@ -316,7 +348,12 @@ export class BusFormDialogComponent {
 
   initRowConfigs(): void {
     const rows = this.form.controls.rows.value || 6;
-    const config = this.data?.seatLayoutConfig ? JSON.parse(this.data.seatLayoutConfig) : null;
+    let config: any = null;
+    try {
+      config = this.data?.seatLayoutConfig ? JSON.parse(this.data.seatLayoutConfig) : null;
+    } catch {
+      this.toast.error('Saved seat layout settings are invalid. Default values have been loaded.');
+    }
     const rowSeats = config?.SeatsPerRow ?? [];
     this.rowConfigs.set(
       Array.from({ length: rows }, (_, i) => {
@@ -325,6 +362,9 @@ export class BusFormDialogComponent {
         return { label, left: rs?.Left ?? 2, right: rs?.Right ?? 2 };
       })
     );
+    this.form.controls.rearAisleSeats.setValue(config?.RearAisleSeats ?? 0);
+    if (config?.AisleGap != null) this.form.controls.aisleGap.setValue(config.AisleGap);
+    if (config?.DriverSeat != null) this.form.controls.driverSeat.setValue(config.DriverSeat);
     const lastRow = config?.LastRowConfig;
     if (lastRow) {
       this.lastRowConfig.set({ left: lastRow.Left, right: lastRow.Right });
@@ -387,7 +427,7 @@ export class BusFormDialogComponent {
         left = lastRow.left;
         right = lastRow.right;
       }
-      count += left + right + (i === 0 && config.driverSeat ? 1 : 0);
+      count += left + right + (i === rows - 1 ? config.rearAisleSeats : 0);
     }
     return count;
   }
@@ -397,6 +437,7 @@ export class BusFormDialogComponent {
     const config: any = {
       DriverSeat: this.form.controls.driverSeat.value,
       AisleGap: this.form.controls.aisleGap.value,
+      RearAisleSeats: this.form.controls.rearAisleSeats.value,
       SeatsPerRow: this.rowConfigs().map(r => ({ Left: r.left, Right: r.right })),
     };
     if (this.useLastRowOverride() && this.lastRowConfig()) {
@@ -412,7 +453,7 @@ export class BusFormDialogComponent {
     const layoutConfigJson = this.buildLayoutConfigJson();
 
     const request$ = this.data
-      ? this.busesService.update(this.data.id, { number: value.number, operatorName: value.operatorName })
+      ? this.busesService.update(this.data.id, { number: value.number, operatorName: value.operatorName, layoutConfigJson })
       : this.busesService.create({
           number: value.number,
           operatorName: value.operatorName,
@@ -427,6 +468,172 @@ export class BusFormDialogComponent {
     request$.subscribe({
       next: () => this.dialogRef.close(true),
       error: () => this.saving.set(false),
+    });
+  }
+}
+
+@Component({
+  selector: 'app-bus-ticket-template-dialog',
+  standalone: true,
+  imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule],
+  template: `
+    <h2 mat-dialog-title>Ticket design — {{ data.number }}</h2>
+    <mat-dialog-content>
+      <p class="muted">Upload a PNG, JPEG or WebP ticket sample. Existing backend template APIs are used.</p>
+      <div class="template-toolbar">
+        <input #fileInput type="file" accept="image/png,image/jpeg,image/webp" (change)="onFileSelected($event)" />
+        <button mat-stroked-button type="button" (click)="preview()" [disabled]="!hasTemplate()">Preview ticket</button>
+        <button mat-stroked-button color="warn" type="button" (click)="remove()" [disabled]="!hasTemplate() || busy()">Remove design</button>
+      </div>
+      @if (imageUrl()) {
+        <div class="template-preview">
+          <img [src]="imageUrl()" alt="Uploaded ticket template preview" />
+        </div>
+      } @else {
+        <div class="empty-preview"><mat-icon>image</mat-icon><span>No custom ticket design uploaded</span></div>
+      }
+      <form [formGroup]="form" class="layout-form">
+        <mat-form-field appearance="outline">
+          <mat-label>Ticket field positions (JSON)</mat-label>
+          <textarea matInput rows="8" formControlName="layout"></textarea>
+          <mat-hint>Use the field layout schema already supported by the ticket-template API.</mat-hint>
+        </mat-form-field>
+      </form>
+      @if (error()) { <p class="error">{{ error() }}</p> }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button mat-dialog-close>Close</button>
+      <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="busy() || form.invalid || (!selectedFile() && !hasTemplate())">
+        {{ selectedFile() ? 'Upload & save' : 'Save field positions' }}
+      </button>
+    </mat-dialog-actions>
+  `,
+  styles: [`
+    .muted { color: var(--color-text-muted); }
+    .template-toolbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:14px 0; }
+    .template-preview { border:1px solid var(--color-border); border-radius:12px; padding:12px; background:#f5f6f8; max-height:360px; overflow:auto; text-align:center; }
+    .template-preview img { max-width:100%; max-height:330px; object-fit:contain; }
+    .empty-preview { min-height:150px; border:1px dashed var(--color-border); border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--color-text-muted); gap:8px; }
+    .layout-form, mat-form-field { width:100%; }
+    .error { color:var(--color-danger, #b42318); }
+  `],
+})
+export class BusTicketTemplateDialogComponent implements OnInit {
+  protected readonly data = inject<BusDto>(MAT_DIALOG_DATA);
+  private readonly buses = inject(BusesService);
+  private readonly toast = inject(ToastService);
+  private readonly fb = inject(FormBuilder);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly selectedFile = signal<File | null>(null);
+  protected readonly imageUrl = signal<string | null>(null);
+  protected readonly hasTemplate = signal(false);
+  protected readonly form = this.fb.nonNullable.group({
+    layout: ['[]', Validators.required],
+  });
+
+  ngOnInit(): void {
+    this.buses.getTicketTemplate(this.data.id).subscribe({
+      next: (result) => {
+        this.hasTemplate.set(!!result?.hasTemplate);
+        this.form.controls.layout.setValue(JSON.stringify(result?.fields ?? [], null, 2));
+        if (result?.hasTemplate) {
+          this.buses.getTicketTemplateImage(this.data.id).subscribe({
+            next: blob => this.imageUrl.set(URL.createObjectURL(blob)),
+            error: () => this.error.set('Could not load the saved ticket design image.'),
+          });
+        }
+      },
+      error: () => this.error.set('Could not load ticket-template settings.'),
+    });
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      this.error.set('Choose a PNG, JPEG or WebP image.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.error.set('The image must be 5 MB or smaller.');
+      input.value = '';
+      return;
+    }
+    this.error.set('');
+    this.selectedFile.set(file);
+    const oldUrl = this.imageUrl();
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    this.imageUrl.set(URL.createObjectURL(file));
+  }
+
+  save(): void {
+    if (this.busy() || this.form.invalid) return;
+    let fields: unknown[];
+    try {
+      fields = JSON.parse(this.form.controls.layout.value);
+      if (!Array.isArray(fields)) throw new Error('Field positions must be a JSON array.');
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Invalid field layout JSON.');
+      return;
+    }
+    this.busy.set(true);
+    const file = this.selectedFile();
+    const request = file
+      ? this.buses.uploadTicketTemplate(this.data.id, file, JSON.stringify(fields))
+      : this.buses.updateTicketTemplateLayout(this.data.id, fields);
+    request.subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.hasTemplate.set(true);
+        this.selectedFile.set(null);
+        this.toast.success('Ticket design saved.');
+      },
+      error: err => {
+        this.busy.set(false);
+        this.error.set(err?.error?.detail ?? err?.error?.title ?? 'Could not save ticket design.');
+      },
+    });
+  }
+
+  preview(): void {
+    const previewWindow = window.open('about:blank', '_blank');
+    if (!previewWindow) {
+      this.error.set('Allow pop-ups to open the ticket preview.');
+      return;
+    }
+    this.buses.previewTicketTemplate(this.data.id).subscribe({
+      next: html => {
+        previewWindow.document.open();
+        previewWindow.document.write(html);
+        previewWindow.document.close();
+      },
+      error: () => {
+        previewWindow.close();
+        this.error.set('Could not render ticket preview.');
+      },
+    });
+  }
+
+  remove(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.buses.removeTicketTemplate(this.data.id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.hasTemplate.set(false);
+        this.selectedFile.set(null);
+        const oldUrl = this.imageUrl();
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        this.imageUrl.set(null);
+        this.toast.success('Custom ticket design removed.');
+      },
+      error: () => {
+        this.busy.set(false);
+        this.error.set('Could not remove ticket design.');
+      },
     });
   }
 }

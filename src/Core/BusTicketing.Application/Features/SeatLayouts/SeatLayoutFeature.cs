@@ -56,6 +56,9 @@ public class GetSeatLayoutByBusIdQueryHandler : IRequestHandler<GetSeatLayoutByB
 
             string? currentRowLabel = null;
             int seatIndexInRow = 0;
+            int rearAisleIndex = 0;
+            var rearAisleSeatIds = config.RearAisleSeatIds?.ToHashSet() ?? new HashSet<Guid>();
+            var hasExplicitRearAisleIds = rearAisleSeatIds.Count > 0;
             int leftCount = defaultLeft;
             int aisleGap = config.AisleGap;
             int rowOffset = 0;
@@ -66,13 +69,14 @@ public class GetSeatLayoutByBusIdQueryHandler : IRequestHandler<GetSeatLayoutByB
                 {
                     currentRowLabel = seat.RowLabel;
                     seatIndexInRow = 0;
+                    rearAisleIndex = 0;
                     var rowIdx = seat.RowLabel[0] - 'A';
                     var row = rowSeats.Count > rowIdx ? rowSeats[rowIdx] : new RowSeatGroup { Left = defaultLeft, Right = defaultRight };
                     if (rowIdx == totalRows - 1 && config.LastRowConfig != null)
                         row = config.LastRowConfig;
 
                     leftCount = row.Left;
-                    aisleGap = config.AisleGap;
+                    aisleGap = Math.Max(config.AisleGap, rowIdx == totalRows - 1 ? config.RearAisleSeats : 0);
                     var rowWidth = leftCount + aisleGap + row.Right;
                     rowOffset = Math.Max(0, (maxVisualWidth - rowWidth) / 2);
                 }
@@ -84,15 +88,22 @@ public class GetSeatLayoutByBusIdQueryHandler : IRequestHandler<GetSeatLayoutByB
                 }
                 else
                 {
-                    var visualCol = rowOffset + (seatIndexInRow < leftCount
-                        ? seatIndexInRow + 1
-                        : leftCount + aisleGap + (seatIndexInRow - leftCount) + 1);
+                    var rearAisleCount = seat.RowLabel[0] - 'A' == totalRows - 1 ? config.RearAisleSeats : 0;
+                    var isRearAisleSeat = hasExplicitRearAisleIds && rearAisleSeatIds.Contains(seat.Id);
+                    var visualCol = isRearAisleSeat
+                        ? rowOffset + leftCount + rearAisleIndex + 1
+                        : rowOffset + (seatIndexInRow < leftCount
+                            ? seatIndexInRow + 1
+                            : !hasExplicitRearAisleIds && seatIndexInRow < leftCount + rearAisleCount
+                                ? leftCount + (seatIndexInRow - leftCount) + 1
+                                : leftCount + aisleGap + (seatIndexInRow - leftCount - (!hasExplicitRearAisleIds ? rearAisleCount : 0)) + 1);
+                    if (isRearAisleSeat) rearAisleIndex++;
+                    else seatIndexInRow++;
                     var rowVisual = seat.RowLabel == "A" && driverInFirstRow
                         ? 2
                         : seat.RowLabel[0] - 'A' + 1 + (driverInFirstRow ? 1 : 0);
 
                     seatDtos.Add(new SeatDto(seat.Id, seat.SeatNumber, seat.RowLabel, seat.ColumnNumber, seat.Class, seat.IsActive, false, rowVisual, visualCol));
-                    seatIndexInRow++;
                 }
             }
         }
@@ -109,7 +120,8 @@ public class GetSeatLayoutByBusIdQueryHandler : IRequestHandler<GetSeatLayoutByB
         var row = rowIdx == totalRows - 1 && config.LastRowConfig != null
             ? config.LastRowConfig
             : rowSeats.Count > rowIdx ? rowSeats[rowIdx] : new RowSeatGroup { Left = defaultLeft, Right = defaultRight };
-        return row.Left + config.AisleGap + row.Right;
+        var aisleWidth = Math.Max(config.AisleGap, rowIdx == totalRows - 1 ? config.RearAisleSeats : 0);
+        return row.Left + aisleWidth + row.Right;
     }
 
 }

@@ -52,7 +52,7 @@ public class BusesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> Update(Guid id, [FromBody] UpdateBusRequest request, CancellationToken cancellationToken)
-        => (await _sender.Send(new UpdateBusCommand(id, request.Number, request.OperatorName), cancellationToken)).ToApiResult();
+        => (await _sender.Send(new UpdateBusCommand(id, request.Number, request.OperatorName, request.LayoutConfigJson), cancellationToken)).ToApiResult();
 
     /// <summary>Activates or deactivates a bus (deactivated buses cannot be scheduled). Admin only.</summary>
     [HttpPatch("{id:guid}/status")]
@@ -129,6 +129,6 @@ public class BusesController : ControllerBase
         => (await _sender.Send(new RemoveBusTicketTemplateCommand(id), cancellationToken)).ToApiResult();
 }
 
-public record UpdateBusRequest(string Number, string OperatorName);
+public record UpdateBusRequest(string Number, string OperatorName, string? LayoutConfigJson = null);
 
 public record UpdateTicketLayoutRequest(List<TicketFieldPlacement>? Fields);

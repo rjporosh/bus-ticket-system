@@ -75,6 +75,8 @@ public class SellTicketCommandHandler : IRequestHandler<SellTicketCommand, Resul
         var seat = await _db.Seats.FirstOrDefaultAsync(s => s.Id == request.SeatId, cancellationToken);
         if (seat is null)
             return Result.Failure<TicketDto>(Error.NotFound("Seat was not found."));
+        if (seat.IsDriver)
+            return Result.Failure<TicketDto>(Error.Conflict("The driver position is not a passenger seat."));
         if (!seat.IsActive)
             return Result.Failure<TicketDto>(Error.Conflict($"Seat {seat.SeatNumber} is out of service."));
 

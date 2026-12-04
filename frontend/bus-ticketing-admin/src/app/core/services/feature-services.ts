@@ -126,6 +126,27 @@ export class BusesService {
   reclassifySeat(busId: string, seatId: string, seatClass: number): Observable<void> {
     return this.api.patch(API_ENDPOINTS.buses.reclassifySeat(busId, seatId), { class: seatClass });
   }
+  getTicketTemplate(busId: string): Observable<any> {
+    return this.api.get(API_ENDPOINTS.buses.ticketTemplate(busId));
+  }
+  getTicketTemplateImage(busId: string): Observable<Blob> {
+    return this.api.getBlob(API_ENDPOINTS.buses.ticketTemplateImage(busId));
+  }
+  uploadTicketTemplate(busId: string, file: File, layout: string): Observable<any> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('layout', layout);
+    return this.api.put(API_ENDPOINTS.buses.ticketTemplate(busId), form);
+  }
+  updateTicketTemplateLayout(busId: string, fields: unknown[]): Observable<any> {
+    return this.api.put(API_ENDPOINTS.buses.ticketTemplateLayout(busId), { fields });
+  }
+  removeTicketTemplate(busId: string): Observable<void> {
+    return this.api.delete(API_ENDPOINTS.buses.ticketTemplate(busId));
+  }
+  previewTicketTemplate(busId: string): Observable<string> {
+    return this.api.getText(API_ENDPOINTS.buses.ticketTemplatePreview(busId));
+  }
 }
 
 @Injectable({ providedIn: 'root' })

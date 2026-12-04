@@ -59,8 +59,7 @@ public class CreateBusCommandHandler : IRequestHandler<CreateBusCommand, Result<
 
         var bus = Bus.Create(request.Number, request.RegistrationNumber, request.OperatorName, request.Rows * request.Columns);
         var layout = SeatLayout.Generate(bus.Id, request.Rows, request.Columns, request.DefaultSeatClass, request.LayoutType, request.LayoutConfigJson);
-        if (layout.Seats.Count != bus.TotalSeats)
-            bus.SetTotalSeats(layout.Seats.Count);
+        bus.SetTotalSeats(layout.Seats.Count(seat => !seat.IsDriver));
         bus.AssignSeatLayout(layout);
 
         await using var transaction = await _db.BeginTransactionAsync(cancellationToken);
@@ -79,7 +78,7 @@ public class CreateBusCommandHandler : IRequestHandler<CreateBusCommand, Result<
     }
 }
 
-public record UpdateBusCommand(Guid Id, string Number, string OperatorName) : IRequest<Result<BusDto>>;
+public record UpdateBusCommand(Guid Id, string Number, string OperatorName, string? LayoutConfigJson = null) : IRequest<Result<BusDto>>;
 
 public class UpdateBusCommandValidator : AbstractValidator<UpdateBusCommand>
 {
@@ -97,7 +96,8 @@ public class UpdateBusCommandHandler : IRequestHandler<UpdateBusCommand, Result<
 
     public async Task<Result<BusDto>> Handle(UpdateBusCommand request, CancellationToken cancellationToken)
     {
-        var bus = await _db.Buses.Include(b => b.SeatLayout).FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
+        var bus = await _db.Buses.Include(b => b.SeatLayout).ThenInclude(layout => layout!.Seats)
+            .FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bus is null)
             return Result.Failure<BusDto>(Error.NotFound($"Bus {request.Id} was not found."));
 
@@ -105,7 +105,18 @@ public class UpdateBusCommandHandler : IRequestHandler<UpdateBusCommand, Result<
 
         try
         {
+            if (!string.IsNullOrWhiteSpace(request.LayoutConfigJson) && bus.SeatLayout is not null)
+            {
+                var addedSeats = bus.SeatLayout.UpdateRealBusConfig(request.LayoutConfigJson);
+                foreach (var seat in addedSeats) _db.Seats.Add(seat);
+            }
+            if (bus.SeatLayout is not null)
+                bus.SetTotalSeats(bus.SeatLayout.Seats.Count(seat => !seat.IsDriver));
             await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusTicketing.Domain.Exceptions.DomainException ex)
+        {
+            return Result.Failure<BusDto>(Error.Validation(new Dictionary<string, string[]> { ["layoutConfigJson"] = new[] { ex.Message } }));
         }
         catch (DbUpdateConcurrencyException)
         {

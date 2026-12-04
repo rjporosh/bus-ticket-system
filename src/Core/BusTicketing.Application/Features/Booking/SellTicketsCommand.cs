@@ -88,6 +88,8 @@ public class SellTicketsCommandHandler : IRequestHandler<SellTicketsCommand, Res
         {
             if (!seats.TryGetValue(item.SeatId, out var seat))
                 return Result.Failure<List<TicketDto>>(Error.NotFound($"Seat {item.SeatId} was not found."));
+            if (seat.IsDriver)
+                return Result.Failure<List<TicketDto>>(Error.Conflict($"{seat.SeatNumber} is the driver position, not a passenger seat."));
             if (!seat.IsActive)
                 return Result.Failure<List<TicketDto>>(Error.Conflict($"Seat {seat.SeatNumber} is out of service."));
         }
