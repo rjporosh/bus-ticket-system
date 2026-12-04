@@ -64,13 +64,17 @@ public class GetAvailableSeatsQueryHandler : IRequestHandler<GetAvailableSeatsQu
         var totalRows = seats.Max(s => s.RowLabel[0] - 'A') + 1;
         var defaultLeft = (columns + 1) / 2;
         var defaultRight = columns / 2;
+        var driverInFirstRow = config.DriverSeat && seats.Any(s => s.RowLabel == "A" && s.IsDriver);
+        var maxVisualWidth = Enumerable.Range(0, totalRows)
+            .Select(rowIdx => GetRowWidth(rowIdx, totalRows, rowSeats, config, defaultLeft, defaultRight))
+            .DefaultIfEmpty(1)
+            .Max();
 
         string? currentRowLabel = null;
         int seatIndexInRow = 0;
         int leftCount = defaultLeft;
-        int rightCount = defaultRight;
         int aisleGap = config.AisleGap;
-        bool driverInFirstRow = config.DriverSeat && seats.Any(s => s.RowLabel == "A" && s.IsDriver);
+        int rowOffset = 0;
 
         foreach (var seat in seats)
         {
@@ -79,48 +83,41 @@ public class GetAvailableSeatsQueryHandler : IRequestHandler<GetAvailableSeatsQu
                 currentRowLabel = seat.RowLabel;
                 seatIndexInRow = 0;
                 var rowIdx = seat.RowLabel[0] - 'A';
-                var isOverriddenLastRow = rowIdx == totalRows - 1 && config.LastRowConfig != null;
-                if (isOverriddenLastRow)
-                {
-                    leftCount = config.LastRowConfig!.Left;
-                    rightCount = config.LastRowConfig!.Right;
-                }
-                else
-                {
-                    leftCount = rowSeats.Count > rowIdx ? rowSeats[rowIdx].Left : defaultLeft;
-                    rightCount = rowSeats.Count > rowIdx ? rowSeats[rowIdx].Right : defaultRight;
-                }
-                // An overridden last row is a continuous run of seats with no
-                // walking aisle: render it without the gap column.
-                aisleGap = isOverriddenLastRow ? 0 : config.AisleGap;
+                var row = rowSeats.Count > rowIdx ? rowSeats[rowIdx] : new RowSeatGroup { Left = defaultLeft, Right = defaultRight };
+                if (rowIdx == totalRows - 1 && config.LastRowConfig != null)
+                    row = config.LastRowConfig;
+
+                leftCount = row.Left;
+                aisleGap = config.AisleGap;
+                var rowWidth = row.Left + aisleGap + row.Right;
+                rowOffset = Math.Max(0, (maxVisualWidth - rowWidth) / 2);
             }
 
             if (seat.IsDriver)
             {
-                var totalWidth = leftCount + aisleGap + rightCount;
-                var centerCol = (totalWidth + 1) / 2;
-                result.Add(new SeatAvailabilityDto(seat.Id, seat.SeatNumber, seat.RowLabel, seat.ColumnNumber, seat.Class, seat.IsActive, false, true, 1, centerCol));
+                result.Add(new SeatAvailabilityDto(seat.Id, seat.SeatNumber, seat.RowLabel, seat.ColumnNumber, seat.Class, seat.IsActive, false, true, 1, maxVisualWidth));
             }
             else
             {
-                int visualCol;
-                if (seatIndexInRow < leftCount)
-                {
-                    visualCol = seatIndexInRow + 1;
-                }
-                else
-                {
-                    visualCol = leftCount + aisleGap + (seatIndexInRow - leftCount) + 1;
-                }
-
+                var visualCol = rowOffset + (seatIndexInRow < leftCount
+                    ? seatIndexInRow + 1
+                    : leftCount + aisleGap + (seatIndexInRow - leftCount) + 1);
                 var rowVisual = seat.RowLabel == "A" && driverInFirstRow
                     ? 2
-                    : (seat.RowLabel[0] - 'A' + 1 + (driverInFirstRow ? 1 : 0));
-
+                    : seat.RowLabel[0] - 'A' + 1 + (driverInFirstRow ? 1 : 0);
                 var isSold = soldMap.TryGetValue(seat.Id, out var soldInfo);
                 result.Add(new SeatAvailabilityDto(seat.Id, seat.SeatNumber, seat.RowLabel, seat.ColumnNumber, seat.Class, seat.IsActive, isSold, false, rowVisual, visualCol, soldInfo.PassengerName, soldInfo.Gender, soldInfo.Age));
                 seatIndexInRow++;
             }
         }
     }
+
+    private static int GetRowWidth(int rowIdx, int totalRows, IReadOnlyList<RowSeatGroup> rowSeats, RealBusConfig config, int defaultLeft, int defaultRight)
+    {
+        var row = rowIdx == totalRows - 1 && config.LastRowConfig != null
+            ? config.LastRowConfig
+            : rowSeats.Count > rowIdx ? rowSeats[rowIdx] : new RowSeatGroup { Left = defaultLeft, Right = defaultRight };
+        return row.Left + config.AisleGap + row.Right;
+    }
+
 }

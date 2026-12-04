@@ -471,9 +471,13 @@ export class BusFormDialogComponent {
                     [style.grid-column]="seat.visualCol"
                   >
                     @if (seat.isDriver) {
-                      <span class="driver-icon">&#x1F69A;</span>
+                      <svg class="driver-icon" viewBox="0 0 40 48" aria-label="Driver seat">
+                        <path d="M8 5h24a4 4 0 0 1 4 4v13H4V9a4 4 0 0 1 4-4Z" />
+                        <path d="M5 23h30a4 4 0 0 1 4 4v13a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V27a4 4 0 0 1 4-4Z" />
+                        <circle cx="20" cy="34" r="5" />
+                      </svg>
                     } @else {
-                      {{ seat.seatNumber }}
+                      <span class="seat-number">{{ seat.seatNumber }}</span>
                     }
                   </button>
                 }
@@ -505,7 +509,7 @@ export class BusFormDialogComponent {
                         [matTooltip]="seatClassLabel(seat)"
                         (click)="toggleSeat(seat)"
                       >
-                        {{ seat.seatNumber }}
+                        <span class="seat-number">{{ seat.seatNumber }}</span>
                       </button>
                     }
                     @if (isAisle(l.columns, col)) {
@@ -602,20 +606,46 @@ export class BusFormDialogComponent {
         justify-content: center;
       }
       .seat {
+        position: relative;
         font-family: var(--font-mono);
         font-size: 0.7rem;
-        font-weight: 600;
+        font-weight: 700;
         width: 44px;
-        height: 40px;
-        border-radius: var(--radius-sm);
-        border: 1px solid var(--color-available);
+        height: 50px;
+        padding: 0 0 6px;
+        border-radius: 9px 9px 13px 13px;
+        border: 1.5px solid var(--color-available);
         background: var(--color-available-bg);
         color: var(--color-available);
         cursor: pointer;
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
+        box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .08);
       }
+      .seat::before {
+        content: "";
+        position: absolute;
+        top: 4px;
+        left: 7px;
+        right: 7px;
+        height: 17px;
+        border: 1px solid currentColor;
+        border-radius: 6px 6px 4px 4px;
+        background: rgba(0, 0, 0, .04);
+      }
+      .seat::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        right: 5px;
+        bottom: 17px;
+        height: 13px;
+        border: 1px solid currentColor;
+        border-radius: 5px;
+      }
+      .seat-number { position: relative; z-index: 1; line-height: 1; }
+      .seat:not(.seat--driver) { padding-bottom: 5px; }
       .seat:hover:not(.seat--inactive):not(.seat--driver) {
         transform: scale(1.05);
         box-shadow: 0 2px 6px rgba(0,0,0,0.1);
@@ -630,11 +660,20 @@ export class BusFormDialogComponent {
         background: #fff3e0;
         color: #e65100;
         cursor: default;
+        align-items: center;
+        padding: 0;
       }
+      .seat--driver::before, .seat--driver::after { display: none; }
       .driver-icon {
-        font-size: 1.1rem;
-        line-height: 1;
+        position: relative;
+        z-index: 1;
+        width: 34px;
+        height: 40px;
+        overflow: visible;
       }
+      .driver-icon path:first-child { fill: #d7e5e2; stroke: #315e59; stroke-width: 1.5; }
+      .driver-icon path:nth-child(2) { fill: #9ebbb5; stroke: #315e59; stroke-width: 1.5; }
+      .driver-icon circle { fill: none; stroke: #244a45; stroke-width: 2; }
       .driver-chip {
         background: #fff3e0;
         color: #e65100;
