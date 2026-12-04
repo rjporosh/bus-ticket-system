@@ -77,9 +77,11 @@ public class PrintTicketService : IPrintTicketService
     private static string RenderOnTemplate(PrintTicketDto t, TicketTemplateRenderModel template, string qrUri)
     {
         var sb = new StringBuilder();
+        var visibleFields = template.Fields.Where(f => f.Visible).ToList();
+        var textFields = visibleFields.Where(f => f.Key != TicketLayout.Qr).ToList();
         sb.Append("<div class=\"sheet\"><img class=\"bg\" alt=\"Ticket design\" src=\"").Append(E(template.ImageDataUri)).Append("\">");
 
-        foreach (var field in template.Fields.Where(f => f.Visible))
+        foreach (var field in visibleFields)
         {
             var pos = string.Create(CultureInfo.InvariantCulture, $"left:{field.X}%;top:{field.Y}%;");
             if (field.Key == TicketLayout.Qr)
@@ -93,8 +95,13 @@ public class PrintTicketService : IPrintTicketService
             var value = FieldValue(t, field.Key);
             if (value is null) continue;
 
+            // Placements store origins rather than text-box dimensions. Bound text by
+            // the next field on the same line, then reduce its font size when wrapping
+            // would otherwise run into the next row of fields.
+            var maxWidth = GetFieldMaxWidth(field, visibleFields);
+            var fontSize = FitFieldFontSize(value, field.FontSize, maxWidth, field, textFields);
             sb.Append("<span class=\"f\" style=\"").Append(pos)
-              .Append(string.Create(CultureInfo.InvariantCulture, $"font-size:{field.FontSize}cqw;"))
+              .Append(string.Create(CultureInfo.InvariantCulture, $"max-width:{maxWidth}%;font-size:{fontSize}cqw;"))
               .Append("color:").Append(E(field.Color)).Append(';')
               .Append(field.Bold ? "font-weight:700;" : "")
               .Append("\">").Append(E(value)).Append("</span>");
@@ -104,6 +111,46 @@ public class PrintTicketService : IPrintTicketService
             sb.Append("<div class=\"stamp\">CANCELLED</div>");
 
         return sb.Append("</div>").ToString();
+    }
+
+    private static double GetFieldMaxWidth(TicketFieldPlacement field, IReadOnlyCollection<TicketFieldPlacement> fields)
+    {
+        var nextField = fields
+            .Where(candidate => candidate.Key != field.Key && candidate.X > field.X
+                && Math.Abs(candidate.Y - field.Y) <= Math.Max(field.FontSize, candidate.FontSize) * 1.5)
+            .Select(candidate => candidate.X)
+            .DefaultIfEmpty(100)
+            .Min();
+
+        return Math.Max(0, Math.Min(100 - field.X, nextField - field.X - 1));
+    }
+
+    private static double FitFieldFontSize(
+        string value,
+        double requestedFontSize,
+        double maxWidth,
+        TicketFieldPlacement field,
+        IReadOnlyCollection<TicketFieldPlacement> fields)
+    {
+        var nextRow = fields
+            .Where(candidate => candidate.Key != field.Key && candidate.Y > field.Y
+                && candidate.X < field.X + maxWidth)
+            .Select(candidate => candidate.Y)
+            .DefaultIfEmpty(100)
+            .Min();
+        var availableHeight = Math.Max(1, nextRow - field.Y - 1);
+        var fontSize = requestedFontSize;
+
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var charactersPerLine = Math.Max(1, maxWidth / (fontSize * 0.55));
+            var lines = Math.Max(1, Math.Ceiling(value.Length / charactersPerLine));
+            var estimatedHeight = lines * fontSize * 1.2;
+            if (estimatedHeight <= availableHeight) break;
+            fontSize = Math.Max(0.5, fontSize * availableHeight / estimatedHeight * 0.95);
+        }
+
+        return fontSize;
     }
 
     private static string? FieldValue(PrintTicketDto t, string key) => key switch
@@ -145,19 +192,20 @@ public class PrintTicketService : IPrintTicketService
         ".ticket-header h1{font-size:1.5rem;margin-bottom:4px}.ticket-header p{font-size:.9rem;opacity:.9}" +
         ".ticket-body{padding:24px}.center{text-align:center;margin-bottom:16px}" +
         ".ticket-number{font-size:1.25rem;font-weight:700;color:#0f766e;text-align:center;margin-bottom:12px;font-family:'Courier New',monospace}" +
-        ".grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}" +
-        ".cell{background:#f8fafc;padding:10px 12px;border-radius:6px;border-left:3px solid #0f766e}.cell.full{grid-column:span 2}" +
+        ".grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}" +
+        ".cell{min-width:0;background:#f8fafc;padding:10px 12px;border-radius:6px;border-left:3px solid #0f766e}.cell.full{grid-column:span 2}" +
         ".label{font-size:.75rem;text-transform:uppercase;color:#64748b;letter-spacing:.5px;margin-bottom:2px}" +
-        ".value{font-size:.95rem;font-weight:600;color:#0f172a}" +
+        ".value{font-size:.95rem;font-weight:600;color:#0f172a;min-width:0;overflow-wrap:anywhere;word-break:normal}" +
         ".fare{text-align:center;padding:16px;background:#ecfdf5;border-radius:6px;margin:16px 0}" +
         ".fare-label{font-size:.85rem;color:#047857}.fare-amount{font-size:1.75rem;font-weight:700;color:#065f46}" +
         ".status{display:inline-block;padding:4px 12px;border-radius:4px;font-size:.85rem;font-weight:600}" +
         ".status.ok{color:#2e7d32;background:#e8f5e9}.status.bad{color:#c62828;background:#ffebee}" +
         ".qr{width:120px;height:120px}.cancellation-box{background:#ffebee;border-left:3px solid #c62828;padding:12px;border-radius:6px}" +
         ".cancellation-box .label{color:#c62828}.footer{text-align:center;padding:16px;color:#888;font-size:.8rem;border-top:1px solid #eee}" +
-        ".sheet{position:relative;max-width:900px;margin:0 auto;container-type:inline-size;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.12)}" +
-        ".sheet .bg{display:block;width:100%;height:auto}.f{position:absolute;white-space:nowrap;line-height:1.1;font-family:'Segoe UI',Arial,sans-serif}" +
+        ".sheet{position:relative;width:100%;max-width:900px;margin:0 auto;container-type:inline-size;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.12);break-inside:avoid}" +
+        ".sheet .bg{display:block;width:100%;height:auto}.f{position:absolute;display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2;font-family:'Segoe UI',Arial,sans-serif}" +
         ".qr-abs{position:absolute;height:auto;aspect-ratio:1/1}" +
         ".stamp{position:absolute;inset:0;display:grid;place-items:center;font-size:14cqw;font-weight:800;color:rgba(198,40,40,.35);transform:rotate(-18deg);pointer-events:none}" +
-        "@media print{body{background:#fff;padding:0}.ticket,.sheet{box-shadow:none;max-width:100%}@page{margin:10mm}}";
+        "@media print{html,body{background:#fff!important;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ticket,.sheet{box-shadow:none;max-width:100%;margin:0 auto;break-inside:avoid}.ticket{width:100%;border-radius:0}.ticket-header,.fare,.cell,.status{print-color-adjust:exact;-webkit-print-color-adjust:exact}}" +
+        "@page{size:auto;margin:8mm}";
 }

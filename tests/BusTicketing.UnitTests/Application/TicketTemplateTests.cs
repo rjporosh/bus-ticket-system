@@ -34,6 +34,35 @@ public class TicketTemplateTests
     }
 
     [Fact]
+    public async Task Template_LongFields_WrapWithinTheRemainingTicketCanvas()
+    {
+        var longPassenger = new string('R', 180);
+        var model = new TicketTemplateRenderModel("data:image/png;base64,AAAA",
+            new[] { new TicketFieldPlacement(TicketLayout.Passenger, 88, 40, 2.4) });
+
+        var html = await _printer.GenerateHtmlAsync(Ticket(passenger: longPassenger), model, autoPrint: false);
+
+        html.Should().Contain("max-width:12%;font-size:2.4cqw;");
+        html.Should().Contain("white-space:normal");
+        html.Should().Contain("overflow-wrap:anywhere");
+        html.Should().Contain(longPassenger);
+    }
+
+    [Fact]
+    public async Task DefaultTicket_LongPassengerAndRouteValues_AreAllowedToWrap()
+    {
+        var longPassenger = new string('P', 180);
+        var html = await _printer.GenerateHtmlAsync(Ticket(passenger: longPassenger) with { RouteName = new string('D', 220) }, autoPrint: false);
+
+        html.Should().Contain(longPassenger);
+        html.Should().Contain(new string('D', 220));
+        html.Should().Contain("max-width:69%;font-size:");
+        html.Should().NotContain("left:6%;top:26%;max-width:69%;font-size:2.4cqw;");
+        html.Should().Contain("overflow-wrap:anywhere");
+        html.Should().Contain("@page{size:auto;margin:8mm}");
+    }
+
+    [Fact]
     public async Task HiddenFields_AreNotRendered()
     {
         var model = new TicketTemplateRenderModel("data:image/png;base64,AAAA",
