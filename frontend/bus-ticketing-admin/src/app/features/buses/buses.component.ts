@@ -324,7 +324,7 @@ export class BusFormDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<BusFormDialogComponent>);
   private readonly fb = inject(FormBuilder);
   private readonly busesService = inject(BusesService);
-
+  private readonly toast = inject(ToastService);
   protected readonly saving = signal(false);
   protected readonly form = this.fb.nonNullable.group({
     number: [this.data?.number ?? '', Validators.required],
