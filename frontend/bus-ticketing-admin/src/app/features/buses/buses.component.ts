@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/pipes/translate.pipe';
 import { FormBuilder, FormArray, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
@@ -191,7 +192,7 @@ export class BusesComponent implements OnInit {
 @Component({
   selector: 'app-bus-form-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSelectModule, MatCheckboxModule],
+  imports: [TranslatePipe, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSelectModule, MatCheckboxModule],
   template: `
     <h2 mat-dialog-title>{{ data ? 'Edit Bus' : 'Add Bus' }}</h2>
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -267,8 +268,8 @@ export class BusesComponent implements OnInit {
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">Save</button>
+        <button mat-button type="button" mat-dialog-close>{{ 'app.cancel' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">{{ 'app.save' | translate }}</button>
       </mat-dialog-actions>
     </form>
   `,
@@ -433,7 +434,7 @@ export class BusFormDialogComponent {
 @Component({
   selector: 'app-seat-map-dialog',
   standalone: true,
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [TranslatePipe, MatDialogModule, MatButtonModule, MatIconModule, MatTooltipModule],
   template: `
     <h2 mat-dialog-title>{{ data.number }} — Seat Map</h2>
     <mat-dialog-content>
@@ -522,7 +523,7 @@ export class BusFormDialogComponent {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Close</button>
+      <button mat-button mat-dialog-close>{{ 'app.close' | translate }}</button>
     </mat-dialog-actions>
   `,
   styles: [

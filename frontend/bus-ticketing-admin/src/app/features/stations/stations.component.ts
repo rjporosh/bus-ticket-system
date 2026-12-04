@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/pipes/translate.pipe';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
@@ -179,7 +180,7 @@ export class StationsComponent implements OnInit {
 @Component({
   selector: 'app-station-form-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [TranslatePipe, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
   template: `
     <h2 mat-dialog-title>{{ data ? 'Edit Station' : 'Add Station' }}</h2>
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -198,8 +199,8 @@ export class StationsComponent implements OnInit {
         </mat-form-field>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">Save</button>
+        <button mat-button type="button" mat-dialog-close>{{ 'app.cancel' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">{{ 'app.save' | translate }}</button>
       </mat-dialog-actions>
     </form>
   `,

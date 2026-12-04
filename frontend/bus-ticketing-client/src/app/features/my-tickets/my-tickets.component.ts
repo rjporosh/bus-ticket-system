@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/pipes/translate.pipe';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,7 +13,7 @@ import { TicketDto, TicketStatusLabel } from '../../core/models/api-models';
 @Component({
   selector: 'app-my-tickets',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, MatDialogModule],
+  imports: [TranslatePipe, CommonModule, RouterLink, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, MatDialogModule],
   template: `
     <div class="my-tickets-container">
       <h2>My Tickets</h2>
@@ -86,7 +87,7 @@ import { TicketDto, TicketStatusLabel } from '../../core/models/api-models';
           <p class="qr-ticket-number">{{ qrData()?.ticketNumber }}</p>
           <img [src]="'data:image/png;base64,' + qrData()?.qrCodeBase64" alt="QR Code" class="qr-image" />
           <p class="qr-hint">Show this at boarding</p>
-          <button mat-raised-button color="primary" (click)="closeQr()">Close</button>
+          <button mat-raised-button color="primary" (click)="closeQr()">{{ 'app.close' | translate }}</button>
         </div>
       </div>
     }

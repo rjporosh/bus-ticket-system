@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/pipes/translate.pipe';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
@@ -167,6 +168,7 @@ export class SchedulesComponent implements OnInit {
   selector: 'app-schedule-form-dialog',
   standalone: true,
   imports: [
+    TranslatePipe,
     ReactiveFormsModule,
     FormsModule,
     MatDialogModule,
@@ -234,8 +236,8 @@ export class SchedulesComponent implements OnInit {
         </mat-form-field>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">Save</button>
+        <button mat-button type="button" mat-dialog-close>{{ 'app.cancel' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">{{ 'app.save' | translate }}</button>
       </mat-dialog-actions>
     </form>
   `,

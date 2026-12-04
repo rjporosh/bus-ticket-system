@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/pipes/translate.pipe';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -38,6 +39,7 @@ type WizardStep = 'trip' | 'seat' | 'passenger' | 'confirmation';
   selector: 'app-booking',
   standalone: true,
   imports: [
+    TranslatePipe,
     CommonModule,
     ReactiveFormsModule,
     MatTabsModule,
@@ -257,7 +259,7 @@ type WizardStep = 'trip' | 'seat' | 'passenger' | 'confirmation';
                       </mat-form-field>
 
                       <div class="grid-span-2 actions-row">
-                        <button mat-button type="button" (click)="step.set('seat')">Back</button>
+                        <button mat-button type="button" (click)="step.set('seat')">{{ 'app.back' | translate }}</button>
                         <button mat-flat-button color="primary" type="submit" [disabled]="bookingForm.invalid || selling()">
                           @if (selling()) {
                             <mat-spinner diameter="18" />
